@@ -103,6 +103,7 @@ export default function SiteFooter() {
           <nav className="footer__bottom-links" aria-label="Legal links">
             <Link href="/patient-portal/">Patient portal</Link>
             <Link href="/results/acne-treatment-case-reference/">Results</Link>
+            <Link href="/admin/">Clinic admin</Link>
           </nav>
         </div>
       </div>

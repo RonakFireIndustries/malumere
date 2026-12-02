@@ -11,6 +11,7 @@ import * as appointments from './services/appointments.js';
 import * as invoices from './services/invoices.js';
 import * as payments from './services/payments.js';
 import * as portal from './services/portal.js';
+import * as admin from './services/admin.js';
 import { renderInvoicePdf, renderPrescriptionPdf } from './pdf.js';
 import { sendEmail } from './mailer.js';
 import { audit } from './services/patients.js';
@@ -615,6 +616,149 @@ const server = http.createServer(async (req, res) => {
       const body = await readBodySafe(req);
       const result = await handleContact(body, currentIp(req.headers));
       return sendJson(res, result.status, { success: result.ok, message: result.message });
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Admin panel                                                        */
+    /* ------------------------------------------------------------------ */
+
+    if (method === 'POST' && pathname === '/wp-json/ml-admin/v1/auth/login') {
+      const body = await readBodySafe(req);
+      const result = await admin.handleAdminLogin(body);
+      return sendJson(res, result.status, result.body);
+    }
+
+    async function adminGuard(req, res) {
+      const auth = admin.authenticateAdmin(req);
+      if (!auth.ok) {
+        return sendJson(res, auth.status, { data: { message: auth.message } });
+      }
+      return true;
+    }
+
+    if (method === 'POST' && pathname === '/wp-json/ml-admin/v1/auth/logout') {
+      const ok = await adminGuard(req, res);
+      if (!ok) return;
+      const result = await admin.handleAdminLogout(req);
+      return sendJson(res, result.status, result.body);
+    }
+
+    if (method === 'GET' && pathname === '/wp-json/ml-admin/v1/appointments') {
+      const ok = await adminGuard(req, res);
+      if (!ok) return;
+      const result = await admin.handleAdminAppointments({
+        status: url.searchParams.get('status') ?? '',
+        patientId: Number(url.searchParams.get('patientId') ?? 0) || 0,
+        from: url.searchParams.get('from') ?? '',
+        to: url.searchParams.get('to') ?? '',
+        page: Number(url.searchParams.get('page') ?? 1) || 1,
+        perPage: Number(url.searchParams.get('perPage') ?? 20) || 20,
+      });
+      return sendJson(res, result.status, result.body);
+    }
+
+    const adminAppointmentStatusMatch = /^\/wp-json\/ml-admin\/v1\/appointments\/(\d+)\/status\/?$/.exec(pathname);
+    if (method === 'POST' && adminAppointmentStatusMatch) {
+      const ok = await adminGuard(req, res);
+      if (!ok) return;
+      const body = await readBodySafe(req);
+      const result = await admin.handleAdminAppointmentStatus({ id: Number(adminAppointmentStatusMatch[1]), status: body?.status });
+      return sendJson(res, result.status, result.body);
+    }
+
+    if (method === 'GET' && pathname === '/wp-json/ml-admin/v1/patients') {
+      const ok = await adminGuard(req, res);
+      if (!ok) return;
+      const result = await admin.handleAdminPatients({
+        search: url.searchParams.get('search') ?? '',
+        status: url.searchParams.get('status') ?? '',
+        page: Number(url.searchParams.get('page') ?? 1) || 1,
+        perPage: Number(url.searchParams.get('perPage') ?? 20) || 20,
+      });
+      return sendJson(res, result.status, result.body);
+    }
+
+    const adminPatientMatch = /^\/wp-json\/ml-admin\/v1\/patients\/(\d+)/.exec(pathname);
+    if (method === 'GET' && adminPatientMatch) {
+      const ok = await adminGuard(req, res);
+      if (!ok) return;
+      const result = await admin.handleAdminPatient(Number(adminPatientMatch[1]));
+      return sendJson(res, result.status, result.body);
+    }
+
+    if (method === 'GET' && pathname === '/wp-json/ml-admin/v1/prescriptions') {
+      const ok = await adminGuard(req, res);
+      if (!ok) return;
+      const result = await admin.handleAdminPrescriptions({
+        patientId: Number(url.searchParams.get('patientId') ?? 0) || 0,
+        page: Number(url.searchParams.get('page') ?? 1) || 1,
+        perPage: Number(url.searchParams.get('perPage') ?? 20) || 20,
+      });
+      return sendJson(res, result.status, result.body);
+    }
+
+    if (method === 'POST' && pathname === '/wp-json/ml-admin/v1/prescriptions') {
+      const ok = await adminGuard(req, res);
+      if (!ok) return;
+      const body = await readBodySafe(req);
+      const result = await admin.handleAdminCreatePrescription(body);
+      return sendJson(res, result.status, result.body);
+    }
+
+    const adminPrescriptionMatch = /^\/wp-json\/ml-admin\/v1\/prescriptions\/(\d+)/.exec(pathname);
+    if (method === 'PUT' && adminPrescriptionMatch) {
+      const ok = await adminGuard(req, res);
+      if (!ok) return;
+      const body = await readBodySafe(req);
+      const result = await admin.handleAdminUpdatePrescription({
+        id: Number(adminPrescriptionMatch[1]),
+        status: body?.status,
+        version: body?.version,
+        diagnosis: body?.diagnosis,
+        advice: body?.advice,
+        followUpDate: body?.follow_up_date,
+        items: body?.items,
+      });
+      return sendJson(res, result.status, result.body);
+    }
+
+    if (method === 'DELETE' && adminPrescriptionMatch) {
+      const ok = await adminGuard(req, res);
+      if (!ok) return;
+      const result = await admin.handleAdminDeletePrescription({ id: Number(adminPrescriptionMatch[1]) });
+      return sendJson(res, result.status, result.body);
+    }
+
+    if (method === 'GET' && pathname === '/wp-json/ml-admin/v1/invoices') {
+      const ok = await adminGuard(req, res);
+      if (!ok) return;
+      const result = await admin.handleAdminInvoices({
+        patientId: Number(url.searchParams.get('patientId') ?? 0) || 0,
+        status: url.searchParams.get('status') ?? '',
+        from: url.searchParams.get('from') ?? '',
+        to: url.searchParams.get('to') ?? '',
+        search: url.searchParams.get('search') ?? '',
+        page: Number(url.searchParams.get('page') ?? 1) || 1,
+        perPage: Number(url.searchParams.get('perPage') ?? 20) || 20,
+      });
+      return sendJson(res, result.status, result.body);
+    }
+
+    const adminInvoiceMatch = /^\/wp-json\/ml-admin\/v1\/invoices\/(\d+)/.exec(pathname);
+    if (method === 'GET' && adminInvoiceMatch) {
+      const ok = await adminGuard(req, res);
+      if (!ok) return;
+      const result = await admin.handleAdminInvoice(Number(adminInvoiceMatch[1]));
+      return sendJson(res, result.status, result.body);
+    }
+
+    const adminInvoicePaymentMatch = /^\/wp-json\/ml-admin\/v1\/invoices\/(\d+)\/payments\/?$/.exec(pathname);
+    if (method === 'POST' && adminInvoicePaymentMatch) {
+      const ok = await adminGuard(req, res);
+      if (!ok) return;
+      const body = await readBodySafe(req);
+      const result = await admin.handleAdminInvoicePayment({ id: Number(adminInvoicePaymentMatch[1]), amount: body?.amount, method: body?.method });
+      return sendJson(res, result.status, result.body);
     }
 
     return sendJson(res, 404, { data: { message: 'Not found.' } });

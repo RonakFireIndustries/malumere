@@ -1,5 +1,5 @@
 import { one, query } from '../db.js';
-import { getSetting, clinicNow } from './settings.js';
+import { getSetting, clinicNow, loadSettings } from './settings.js';
 import { isValidDate, isValidTime, minuteOfDay, timePlus } from '../util.js';
 import { audit } from './patients.js';
 
@@ -72,7 +72,7 @@ export async function upcomingForPatient(patientId) {
 }
 
 export async function nextReference() {
-  const rows = await query('SELECT MAX(CAST(SUBSTRING(booking_reference, 8) AS UNSIGNED)) AS maxValue FROM wp_ml_appointments');
+  const rows = await query('SELECT MAX(CAST(SUBSTRING(booking_reference, 8) AS UNSIGNED)) AS `maxValue` FROM wp_ml_appointments');
   const max = Number(rows[0]?.maxValue ?? 0);
   return `ML-APT-${String(max + 1).padStart(6, '0')}`;
 }

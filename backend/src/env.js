@@ -91,6 +91,10 @@ export const env = {
   backendDir,
   fileValues,
   secrets: { portalSecret, nonceSecret },
+  admin: {
+    user: get('ADMIN_USER', 'admin'),
+    password: get('ADMIN_PASSWORD', 'admin123'),
+  },
   razorpay: razorpayRaw,
   mail: {
     host: get('SMTP_HOST', ''),

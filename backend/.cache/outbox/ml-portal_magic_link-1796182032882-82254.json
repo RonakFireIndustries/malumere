@@ -1,0 +1,12 @@
+{
+  "at": "2026-12-02T03:27:12.882Z",
+  "type": "portal_magic_link",
+  "to": "",
+  "subject": "Your patient portal sign-in link",
+  "html": "<p>Use the link below to open your patient portal.</p><p><a href=\"http://localhost:3000/patient-portal/?ml_portal=magic&amp;t=5adb4d42ea671dbca59b3c18aa24429a064bfb2bfb37725eee9847e96f4a02ee\">Open my patient portal</a></p>",
+  "text": "",
+  "data": {
+    "patient_id": 0,
+    "uid": ""
+  }
+}

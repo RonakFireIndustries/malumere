@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import '@/styles/site.css';
 import '@/styles/booking.css';
 import '@/styles/portal.css';
+import '@/styles/admin.css';
 import SiteEffects from '@/components/SiteEffects';
 import SiteFooter from '@/components/SiteFooter';
 import SiteHeader from '@/components/SiteHeader';

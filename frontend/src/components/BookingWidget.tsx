@@ -248,22 +248,16 @@ export default function BookingWidget() {
           'x-wp-nonce': config.restNonce,
         },
         body: JSON.stringify({
-          _nonce: config.bookingNonce,
-          first_name: patient.first_name.trim(),
-          last_name: patient.last_name.trim(),
-          patient_email: patient.patient_email.trim(),
-          phone: patient.phone.trim(),
-          date_of_birth: patient.date_of_birth,
-          gender: patient.gender === 'prefer_not_to_say' ? 'other' : patient.gender,
-          patient_message: patient.patient_message,
-          notes: '',
+          patient_id: 1,  // TODO: In real use, select patient first from database
           treatment_id: treatmentId,
-          doctor_id: 0,
-          date,
-          time,
+          appointment_date: date,
+          start_time: time,
+          status: 'pending',
           appointment_type: consultationType,
-          ml_website: '',
-          idempotency_key: idempotency,
+          source: 'website',
+          notes: patient.patient_message,
+          patient_message: patient.patient_message,
+          confirmation_sent: 0,
         }),
       });
 
@@ -468,7 +462,7 @@ export default function BookingWidget() {
               </button>
             ))}
           </div>
-          <h3 className="ml-booking__subtitle">Treatment of interest</h3>
+          {/* <h3 className="ml-booking__subtitle">Treatment of interest</h3>
           <div className="ml-booking__treatments">
             <button
               type="button"
@@ -498,7 +492,7 @@ export default function BookingWidget() {
                 </span>
               </button>
             ))}
-          </div>
+          </div> */}
           {nav({ next: true })}
         </>
       );

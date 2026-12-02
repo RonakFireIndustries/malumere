@@ -171,7 +171,7 @@ export async function allocateNumber() {
   const settings = await loadSettings();
   const prefix = String(getSetting(settings, 'billing.invoice_prefix', 'ML-INV-') || 'ML-INV-');
   for (let attempt = 0; attempt < 8; attempt += 1) {
-    const rows = await query(`SELECT MAX(invoice_number) AS maxValue FROM wp_ml_invoices WHERE invoice_number LIKE ?`, [`${prefix}%`]);
+    const rows = await query(`SELECT MAX(invoice_number) AS \`maxValue\` FROM wp_ml_invoices WHERE invoice_number LIKE ?`, [`${prefix}%`]);
     const maxValue = rows[0]?.maxValue;
     const seq = maxValue ? Number(String(maxValue).slice(prefix.length)) + 1 : 1;
     const candidate = `${prefix}${String(seq).padStart(6, '0')}`;
