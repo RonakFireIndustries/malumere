@@ -18,7 +18,7 @@ type Patient = {
   updated_at?: string;
 };
 
-type AdminListResponse<T> = { items?: T[]; total?: number; pages?: number; page?: number; perPage?: number };
+type AdminListResponse<T> = { items?: T[]; total?: number; pages?: number; page?: number; perPage?: number; message?: string };
 
 type Props = { token: string };
 

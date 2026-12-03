@@ -30,7 +30,7 @@ type Prescription = {
   p_uid?: string;
 };
 
-type AdminListResponse<T> = { items?: T[]; total?: number; pages?: number; page?: number; perPage?: number };
+type AdminListResponse<T> = { items?: T[]; total?: number; pages?: number; page?: number; perPage?: number; message?: string };
 
 type Props = { token: string };
 
@@ -145,8 +145,8 @@ export default function AdminPrescriptions({ token }: Props) {
         })),
       };
       const result = editingId
-        ? await adminRequest(token, `/prescriptions/${editingId}`, { method: 'PUT', body: JSON.stringify(payload) })
-        : await adminRequest(token, '/prescriptions', { method: 'POST', body: JSON.stringify(payload) });
+        ? await adminRequest<{ message?: string }>(token, `/prescriptions/${editingId}`, { method: 'PUT', body: JSON.stringify(payload) })
+        : await adminRequest<{ message?: string }>(token, '/prescriptions', { method: 'POST', body: JSON.stringify(payload) });
       if (result.ok) {
         setFormOpen(false);
         setEditingId(null);
@@ -250,3 +250,44 @@ export default function AdminPrescriptions({ token }: Props) {
                 <span>Status</span>
                 <select className="admin__select" value={form.status} onChange={(event) => setForm((current) => ({ ...current, status: event.target.value }))}>
                   {['draft', 'final', 'cancelled'].map((option) => <option key={option} value={option}>{option}</option>)}
+                </select>
+              </label>
+              <label className="admin__field">
+                <span>Follow-up date</span>
+                <input className="admin__input" type="date" value={form.follow_up_date} onChange={(event) => setForm((current) => ({ ...current, follow_up_date: event.target.value }))} />
+              </label>
+            </div>
+
+            <label className="admin__field">
+              <span>Diagnosis</span>
+              <textarea className="admin__input" rows={2} value={form.diagnosis} onChange={(event) => setForm((current) => ({ ...current, diagnosis: event.target.value }))} />
+            </label>
+            <label className="admin__field">
+              <span>Advice</span>
+              <textarea className="admin__input" rows={2} value={form.advice} onChange={(event) => setForm((current) => ({ ...current, advice: event.target.value }))} />
+            </label>
+
+            <div className="admin__items-head">
+              <h4 className="admin__card-sub">Medicines</h4>
+              <button className="btn btn--outline btn--sm" onClick={() => setForm((current) => ({ ...current, items: [...current.items, { ...emptyItem, sort_order: current.items.length }] }))}>Add medicine</button>
+            </div>
+            {form.items.map((item, index) => (
+              <div className="admin__item-row" key={index}>
+                <input className="admin__input" placeholder="Medicine name" value={item.medicine_name ?? ''} onChange={(event) => setItem(index, { medicine_name: event.target.value })} />
+                <input className="admin__input" placeholder="Dosage" value={item.dosage ?? ''} onChange={(event) => setItem(index, { dosage: event.target.value })} />
+                <input className="admin__input" placeholder="Frequency" value={item.frequency ?? ''} onChange={(event) => setItem(index, { frequency: event.target.value })} />
+                <input className="admin__input" placeholder="Duration" value={item.duration ?? ''} onChange={(event) => setItem(index, { duration: event.target.value })} />
+                <button className="btn btn--outline btn--sm" disabled={form.items.length <= 1} onClick={() => setForm((current) => ({ ...current, items: current.items.filter((_, itemIndex) => itemIndex !== index) }))}>Remove</button>
+              </div>
+            ))}
+
+            <div className="admin__modal-actions">
+              <button className="btn btn--outline" disabled={busy} onClick={() => { setFormOpen(false); setEditingId(null); }}>Cancel</button>
+              <button className="btn btn--primary" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save prescription'}</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}

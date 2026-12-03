@@ -25,7 +25,7 @@ export async function adminRequest<T>(token: string, path: string, init?: Reques
 }
 
 export async function adminLogin(email: string, password: string): Promise<{ ok: boolean; status: number; data: { token?: string; expires_at?: number; admin?: { name?: string }; message?: string } }> {
-  const result = await adminRequest<{ token?: string; expires_at?: number; admin?: { name?: string } }>('', '/auth/login', {
+  const result = await adminRequest<{ token?: string; expires_at?: number; admin?: { name?: string }; message?: string }>('', '/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
   });
