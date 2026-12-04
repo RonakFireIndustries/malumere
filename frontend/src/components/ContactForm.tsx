@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from 'react';
 
+const WP_ORIGIN = process.env.WP_ORIGIN ?? 'http://localhost/malumere';
+
 const subjects = [
   'Consultation',
   'Acne / Acne Scars',

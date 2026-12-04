@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import AdminLogin from './AdminLogin';
 import AdminAppointments from './AdminAppointments';
+
+const WP_ORIGIN = process.env.WP_ORIGIN ?? 'http://localhost/malumere';
 import AdminCustomers from './AdminCustomers';
 import AdminPrescriptions from './AdminPrescriptions';
 import AdminInvoices from './AdminInvoices';
