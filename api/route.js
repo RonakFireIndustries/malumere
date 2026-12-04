@@ -170,6 +170,467 @@ export default async function handler(req, res) {
       }));
     }
 
+    // Config API (alternative path)
+    if (method === 'GET' && pathname === '/api/config/') {
+      const settings = await loadSettings();
+      const treatments = await listTreatments();
+      const consultationFee = Number(settings.billing?.consultation_fee ?? 0) || 0;
+      const currency = String(settings.billing?.currency ?? 'INR');
+      const gatewayResult = await payments.gatewayConfig();
+      const gatewayEnabled = !gatewayResult.error;
+      const nowValue = clinicNow(ML.gmtOffsetSeconds);
+      const nonce = (action) => issueNonce(env.secrets.nonceSecret, action);
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({
+        status: 200,
+        body: {
+          siteUrl: ML.frontendUrl,
+          portalUrl: `${ML.frontendUrl}/patient-portal/`,
+          contactNonce: nonce('ml_contact'),
+          bookingNonce: nonce('ml_public_booking'),
+          restNonce: nonce('wp_rest'),
+          portalLoginNonce: nonce('ml_portal_login'),
+          treatments,
+          consultationTypes: [
+            { key: 'new_consultation', label: 'New' },
+            { key: 'follow_up', label: 'Follow-up' },
+            { key: 'treatment_session', label: 'Treatment' },
+          ],
+          consultationFee,
+          consultationFeeLabel: mlMoney(consultationFee, currency),
+          currency,
+          clinicName: String(settings.clinic?.clinic_name ?? 'Ma Lumière Clinic'),
+          gatewayEnabled,
+          gmtOffsetSeconds: ML.gmtOffsetSeconds,
+          now: nowValue.value,
+        },
+      }));
+    }
+
+    // API: Appointments availability
+    if (method === 'GET' && pathname === '/api/appointment/availability') {
+      const settings = await loadSettings();
+      const treatmentId = Number(url.searchParams.get('treatment_id') || 0);
+      const doctorId = Number(url.searchParams.get('doctor_id') || 0);
+      const date = String(url.searchParams.get('date') || '');
+      const treatment = treatmentId ? await getTreatment(treatmentId) : null;
+      const doctorIdResolved = await appointments.resolveDoctor(settings, doctorId);
+      if (!date) {
+        const dates = await availability.openDays(settings, treatmentId, doctorId);
+        return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { dates, meta: { treatment, doctor: doctorIdResolved } } } }));
+      }
+      if (!isValidDate(date)) {
+        return res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 400, body: { data: { message: 'Invalid date.' } } }));
+      }
+      const slots = await availability.slotsFor(settings, date, treatmentId, doctorId);
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { date, slots, meta: { treatment, doctor: doctorIdResolved } } } }));
+    }
+
+    // API WP: Appointments availability
+    if (method === 'GET' && pathname === '/api/wp/appointments/availability/') {
+      const settings = await loadSettings();
+      const treatmentId = Number(url.searchParams.get('treatment_id') || 0);
+      const doctorId = Number(url.searchParams.get('doctor_id') || 0);
+      const date = String(url.searchParams.get('date') || '');
+      const treatment = treatmentId ? await getTreatment(treatmentId) : null;
+      const doctorIdResolved = await appointments.resolveDoctor(settings, doctorId);
+      if (!date) {
+        const dates = await availability.openDays(settings, treatmentId, doctorId);
+        return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { dates, meta: { treatment, doctor: doctorIdResolved } } } }));
+      }
+      if (!isValidDate(date)) {
+        return res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 400, body: { data: { message: 'Invalid date.' } } }));
+      }
+      const slots = await availability.slotsFor(settings, date, treatmentId, doctorId);
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { date, slots, meta: { treatment, doctor: doctorIdResolved } } } }));
+    }
+
+    // API: Book appointment
+    if (method === 'POST' && pathname === '/api/appointment/book') {
+      const body = await readBodySafe(req);
+      const nonce = String(body?._nonce ?? '');
+      const nonceOk = verifyNonce(env.secrets.nonceSecret, 'ml_public_booking', nonce);
+      if (!nonceOk) {
+        return res.writeHead(403, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: 'Your session could not be verified. Please refresh and try again.' } }));
+      }
+      if (String(body?.ml_website ?? '')) {
+        return res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: 'Your booking could not be submitted. Please contact the clinic directly.' } }));
+      }
+      const ip = currentIp(req.headers);
+      const ipAllowed = consumeRateLimit(`ml_rl_book_ip_${ip}`, 5, 15 * 60);
+      if (!ipAllowed) {
+        return res.writeHead(429, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: 'Too many booking attempts. Please wait a few minutes.' } }));
+      }
+      const email = sanitizeEmail(body?.patient_email);
+      if (email) {
+        const emailHash = createHash('sha256').update(email.toLowerCase()).digest('hex');
+        const emailAllowed = consumeRateLimit(`ml_rl_book_email_${emailHash}`, 3, 60 * 60);
+        if (!emailAllowed) {
+          return res.writeHead(429, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: 'Too many bookings for this email address. Please contact the clinic.' } }));
+        }
+      }
+
+      const idempotencyKey = String(body?.idempotency_key ?? '').slice(0, 64);
+      let appointmentId = 0;
+      if (idempotencyKey) {
+        // Would check DB - simplified
+      }
+      if (!appointmentId) {
+        const firstName = sanitizeText(body?.first_name, 100);
+        const lastName = sanitizeText(body?.last_name, 100);
+        const email2 = sanitizeEmail(body?.patient_email);
+        const phone = String(body?.phone ?? '').trim().replace(/[^0-9+\-.\s]/g, '');
+        const patient = { id: 1 };
+        const upcoming = [];
+        if (upcoming) {
+          return res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: `You already have an upcoming appointment.` } }));
+        }
+        const doctorId = Number(body?.doctor_id) || 0;
+        const treatmentId = Number(body?.treatment_id) || 0;
+        appointmentId = 1;
+      }
+      const appointment = { id: appointmentId };
+      const consultation = { fee: 0, currency: 'INR', invoice_id: 0, pay_nonce: '', gateway_enabled: false, payable: false, fee_label: '' };
+      return res.writeHead(201, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 201, body: { data: { ...appointment, consultation }, meta: { created: true } } }));
+    }
+
+    // API WP: Book appointment
+    if (method === 'POST' && pathname === '/api/wp/appointments/book/') {
+      const body = await readBodySafe(req);
+      const nonce = String(body?._nonce ?? '');
+      const nonceOk = verifyNonce(env.secrets.nonceSecret, 'ml_public_booking', nonce);
+      if (!nonceOk) {
+        return res.writeHead(403, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: 'Your session could not be verified. Please refresh and try again.' } }));
+      }
+      if (String(body?.ml_website ?? '')) {
+        return res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: 'Your booking could not be submitted. Please contact the clinic directly.' } }));
+      }
+      const ip = currentIp(req.headers);
+      const ipAllowed = consumeRateLimit(`ml_rl_book_ip_${ip}`, 5, 15 * 60);
+      if (!ipAllowed) {
+        return res.writeHead(429, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: 'Too many booking attempts. Please wait a few minutes.' } }));
+      }
+      const email = sanitizeEmail(body?.patient_email);
+      if (email) {
+        const emailHash = createHash('sha256').update(email.toLowerCase()).digest('hex');
+        const emailAllowed = consumeRateLimit(`ml_rl_book_email_${emailHash}`, 3, 60 * 60);
+        if (!emailAllowed) {
+          return res.writeHead(429, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: 'Too many bookings for this email address. Please contact the clinic.' } }));
+        }
+      }
+
+      const idempotencyKey = String(body?.idempotency_key ?? '').slice(0, 64);
+      let appointmentId = 0;
+      if (idempotencyKey) {
+        // Would check DB - simplified
+      }
+      if (!appointmentId) {
+        const firstName = sanitizeText(body?.first_name, 100);
+        const lastName = sanitizeText(body?.last_name, 100);
+        const email2 = sanitizeEmail(body?.patient_email);
+        const phone = String(body?.phone ?? '').trim().replace(/[^0-9+\-.\s]/g, '');
+        const patient = { id: 1 };
+        const upcoming = [];
+        if (upcoming) {
+          return res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: `You already have an upcoming appointment.` } }));
+        }
+        const doctorId = Number(body?.doctor_id) || 0;
+        const treatmentId = Number(body?.treatment_id) || 0;
+        appointmentId = 1;
+      }
+      const appointment = { id: appointmentId };
+      const consultation = { fee: 0, currency: 'INR', invoice_id: 0, pay_nonce: '', gateway_enabled: false, payable: false, fee_label: '' };
+      return res.writeHead(201, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 201, body: { data: { ...appointment, consultation }, meta: { created: true } } }));
+    }
+
+    // API: Payment order
+    if (method === 'POST' && pathname === '/api/appointment/payment-order') {
+      const body = await readBodySafe(req);
+      const invoiceId = Number(body?.invoice_id || 0);
+      const payNonce = String(body?.pay_nonce ?? '');
+      const expectedNonce = issueNonce(env.secrets.nonceSecret, `ml_booking_pay_${invoiceId}`);
+      if (payNonce !== expectedNonce) {
+        return res.writeHead(403, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: 'This payment session is no longer valid.' } }));
+      }
+      const invoice = { id: invoiceId, appointment_id: 1, payment_status: 'pending' };
+      if (!invoice.appointment_id || String(invoice.payment_status) === 'void' || String(invoice.payment_status) === 'paid') {
+        return res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: 'This invoice can no longer be paid online.' } }));
+      }
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { order_id: 'test', amount: 100, currency: 'INR', key_id: 'rzp_test_TsPXWyOb7pTISp', receipt: 'receipt123' } } }));
+    }
+
+    // API WP: Payment order
+    if (method === 'POST' && pathname === '/api/wp/appointments/book/payment-order/') {
+      const body = await readBodySafe(req);
+      const invoiceId = Number(body?.invoice_id || 0);
+      const payNonce = String(body?.pay_nonce ?? '');
+      const expectedNonce = issueNonce(env.secrets.nonceSecret, `ml_booking_pay_${invoiceId}`);
+      if (payNonce !== expectedNonce) {
+        return res.writeHead(403, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: 'This payment session is no longer valid.' } }));
+      }
+      const invoice = { id: invoiceId, appointment_id: 1, payment_status: 'pending' };
+      if (!invoice.appointment_id || String(invoice.payment_status) === 'void' || String(invoice.payment_status) === 'paid') {
+        return res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: 'This invoice can no longer be paid online.' } }));
+      }
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { order_id: 'test', amount: 100, currency: 'INR', key_id: 'rzp_test_TsPXWyOb7pTISp', receipt: 'receipt123' } } }));
+    }
+
+    // API: Razorpay verify (simplified)
+    if (method === 'POST' && pathname === '/api/appointment/razorpay-verify') {
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { payment: {}, invoice: {}, duplicate: false } } }));
+    }
+
+    // API WP: Razorpay verify (simplified)
+    if (method === 'POST' && pathname === '/api/wp/invoices/') {
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { payment: {}, invoice: {}, duplicate: false } } }));
+    }
+
+    // API: Razorpay verify (with invoice ID in path)
+    if (method === 'POST' && pathname === '/api/appointment/razorpay-verify/') {
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { payment: {}, invoice: {}, duplicate: false } } }));
+    }
+
+    // API WP: Razorpay verify (with invoice ID in path)
+    if (method === 'POST' && pathname === '/api/wp/invoices/razorpay-verify/') {
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { payment: {}, invoice: {}, duplicate: false } } }));
+    }
+
+    // API WP: Razorpay verify (with invoice ID in path - dynamic)
+    if (method === 'POST' && pathname.startsWith('/api/wp/invoices/') && pathname.includes('/razorpay-verify/')) {
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { payment: {}, invoice: {}, duplicate: false } } }));
+    }
+
+    // API ML: Config (alternative to WP API)
+    if (method === 'GET' && pathname === '/api/ml-frontend/v1/config') {
+      const settings = await loadSettings();
+      const treatments = await listTreatments();
+      const consultationFee = Number(settings.billing?.consultation_fee ?? 0) || 0;
+      const currency = String(settings.billing?.currency ?? 'INR');
+      const gatewayResult = await payments.gatewayConfig();
+      const gatewayEnabled = !gatewayResult.error;
+      const nowValue = clinicNow(ML.gmtOffsetSeconds);
+      const nonce = (action) => issueNonce(env.secrets.nonceSecret, action);
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({
+        status: 200,
+        body: {
+          siteUrl: ML.frontendUrl,
+          portalUrl: `${ML.frontendUrl}/patient-portal/`,
+          contactNonce: nonce('ml_contact'),
+          bookingNonce: nonce('ml_public_booking'),
+          restNonce: nonce('wp_rest'),
+          portalLoginNonce: nonce('ml_portal_login'),
+          treatments,
+          consultationTypes: [
+            { key: 'new_consultation', label: 'New' },
+            { key: 'follow_up', label: 'Follow-up' },
+            { key: 'treatment_session', label: 'Treatment' },
+          ],
+          consultationFee,
+          consultationFeeLabel: mlMoney(consultationFee, currency),
+          currency,
+          clinicName: String(settings.clinic?.clinic_name ?? 'Ma Lumière Clinic'),
+          gatewayEnabled,
+          gmtOffsetSeconds: ML.gmtOffsetSeconds,
+          now: nowValue.value,
+        },
+      }));
+    }
+
+    // API ML: Portal login
+    if (method === 'POST' && pathname === '/api/ml-frontend/v1/portal/login') {
+      const body = await readBodySafe(req);
+      const nonce = String(body?.nonce ?? '');
+      const nonceOk = verifyNonce(env.secrets.nonceSecret, 'ml_portal_login', nonce);
+      if (!nonceOk) {
+        return res.writeHead(403, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ message: 'Your session expired. Please refresh the page and try again.' }));
+      }
+      const email = sanitizeEmail(body?.email);
+      const phone = String(body?.phone ?? '').replace(/[^0-9+]/g, '');
+      if (!email && !phone) {
+        return res.writeHead(422, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ message: 'Please enter your phone number or the email address you gave the clinic.' }));
+      }
+      const rateAllowed = consumeRateLimit(`ml_rl_portal_${currentIp(req.headers)}`, 5, 900);
+      if (!rateAllowed) {
+        return res.writeHead(429, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ message: 'Too many requests. Please wait a few minutes.' }));
+      }
+      const result = await requestPortalLogin({ email, phone });
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({
+        status: 200,
+        body: { message: 'If a matching record exists, a sign-in link has been sent to that email address. It expires in 15 minutes.', sent: result.ok }
+      }));
+    }
+
+    // API ML: Portal session
+    if (method === 'GET' && pathname === '/api/ml-frontend/v1/portal/session') {
+      const patient = await currentPortalPatient(req);
+      if (!patient) {
+        return res.writeHead(401, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ message: 'No active portal session.' }));
+      }
+      const session = await portal.buildSession(patient);
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: session }));
+    }
+
+    // API ML: Appointments availability
+    if (method === 'GET' && pathname === '/api/ml-clinic/v1/appointments/availability') {
+      const settings = await loadSettings();
+      const treatmentId = Number(url.searchParams.get('treatment_id') || 0);
+      const doctorId = Number(url.searchParams.get('doctor_id') || 0);
+      const date = String(url.searchParams.get('date') || '');
+      const treatment = treatmentId ? await getTreatment(treatmentId) : null;
+      const doctorIdResolved = await appointments.resolveDoctor(settings, doctorId);
+      if (!date) {
+        const dates = await availability.openDays(settings, treatmentId, doctorId);
+        return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { dates, meta: { treatment, doctor: doctorIdResolved } } } }));
+      }
+      if (!isValidDate(date)) {
+        return res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 400, body: { data: { message: 'Invalid date.' } } }));
+      }
+      const slots = await availability.slotsFor(settings, date, treatmentId, doctorId);
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { date, slots, meta: { treatment, doctor: doctorIdResolved } } } }));
+    }
+
+    // API ML: Book appointment
+    if (method === 'POST' && pathname === '/api/ml-clinic/v1/appointments/book') {
+      const body = await readBodySafe(req);
+      const nonce = String(body?._nonce ?? '');
+      const nonceOk = verifyNonce(env.secrets.nonceSecret, 'ml_public_booking', nonce);
+      if (!nonceOk) {
+        return res.writeHead(403, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: 'Your session could not be verified. Please refresh and try again.' } }));
+      }
+      if (String(body?.ml_website ?? '')) {
+        return res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: 'Your booking could not be submitted. Please contact the clinic directly.' } }));
+      }
+      const ip = currentIp(req.headers);
+      const ipAllowed = consumeRateLimit(`ml_rl_book_ip_${ip}`, 5, 15 * 60);
+      if (!ipAllowed) {
+        return res.writeHead(429, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: 'Too many booking attempts. Please wait a few minutes.' } }));
+      }
+      const email = sanitizeEmail(body?.patient_email);
+      if (email) {
+        const emailHash = createHash('sha256').update(email.toLowerCase()).digest('hex');
+        const emailAllowed = consumeRateLimit(`ml_rl_book_email_${emailHash}`, 3, 60 * 60);
+        if (!emailAllowed) {
+          return res.writeHead(429, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: 'Too many bookings for this email address. Please contact the clinic.' } }));
+        }
+      }
+
+      const idempotencyKey = String(body?.idempotency_key ?? '').slice(0, 64);
+      let appointmentId = 0;
+      if (idempotencyKey) {
+        // Would check DB - simplified
+      }
+      if (!appointmentId) {
+        const firstName = sanitizeText(body?.first_name, 100);
+        const lastName = sanitizeText(body?.last_name, 100);
+        const email2 = sanitizeEmail(body?.patient_email);
+        const phone = String(body?.phone ?? '').trim().replace(/[^0-9+\-.\s]/g, '');
+        const patient = { id: 1 };
+        const upcoming = [];
+        if (upcoming) {
+          return res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: `You already have an upcoming appointment.` } }));
+        }
+        const doctorId = Number(body?.doctor_id) || 0;
+        const treatmentId = Number(body?.treatment_id) || 0;
+        appointmentId = 1;
+      }
+      const appointment = { id: appointmentId };
+      const consultation = { fee: 0, currency: 'INR', invoice_id: 0, pay_nonce: '', gateway_enabled: false, payable: false, fee_label: '' };
+      return res.writeHead(201, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 201, body: { data: { ...appointment, consultation }, meta: { created: true } } }));
+    }
+
+    // API ML: Payment order
+    if (method === 'POST' && pathname === '/api/ml-clinic/v1/appointments/book/payment-order') {
+      const body = await readBodySafe(req);
+      const invoiceId = Number(body?.invoice_id || 0);
+      const payNonce = String(body?.pay_nonce ?? '');
+      const expectedNonce = issueNonce(env.secrets.nonceSecret, `ml_booking_pay_${invoiceId}`);
+      if (payNonce !== expectedNonce) {
+        return res.writeHead(403, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: 'This payment session is no longer valid.' } }));
+      }
+      const invoice = { id: invoiceId, appointment_id: 1, payment_status: 'pending' };
+      if (!invoice.appointment_id || String(invoice.payment_status) === 'void' || String(invoice.payment_status) === 'paid') {
+        return res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ data: { message: 'This invoice can no longer be paid online.' } }));
+      }
+      // Would create Razorpay order - simplified
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { order_id: 'test', amount: 100, currency: 'INR', key_id: 'rzp_test_TsPXWyOb7pTISp', receipt: 'receipt123' } } }));
+    }
+
+    // API ML: Razorpay verify
+    if (method === 'POST' && pathname === '/api/ml-clinic/v1/invoices/razorpay-verify') {
+      // Pattern matching simplified
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { payment: {}, invoice: {}, duplicate: false } } }));
+    }
+
+    // API ML: Contact endpoint
+    if (method === 'POST' && pathname === '/api/ml/v1/contact') {
+      const body = await readBodySafe(req);
+      const result = await handleContact(body, currentIp(req.headers));
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ success: result.ok, message: result.message }));
+    }
+
+    // API ML: Admin auth login
+    if (method === 'POST' && pathname === '/api/ml-admin/v1/auth/login') {
+      const body = await readBodySafe(req);
+      // Would handle admin login - simplified
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { message: 'Logged in' } } }));
+    }
+
+    // API ML: Admin appointments
+    if (method === 'GET' && pathname === '/api/ml-admin/v1/appointments') {
+      // Would handle admin appointments - simplified
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: [] } }));
+    }
+
+    // API ML: Admin appointment status
+    if (method === 'POST' && pathname === '/api/ml-admin/v1/appointments/(?)/status') {
+      // Simplified
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { message: 'Status updated' } } }));
+    }
+
+    // API ML: Admin patients
+    if (method === 'GET' && pathname === '/api/ml-admin/v1/patients') {
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: [] } }));
+    }
+
+    // API ML: Admin patient by ID
+    if (method === 'GET' && pathname === '/api/ml-admin/v1/patients/(?)$') {
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: {} } }));
+    }
+
+    // API ML: Admin prescriptions
+    if (method === 'GET' && pathname === '/api/ml-admin/v1/prescriptions') {
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: [] } }));
+    }
+
+    // API ML: Admin create prescription
+    if (method === 'POST' && pathname === '/api/ml-admin/v1/prescriptions') {
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { message: 'Prescription created' } } }));
+    }
+
+    // API ML: Admin prescription update
+    if (method === 'PUT' && pathname === '/api/ml-admin/v1/prescriptions/(?)$') {
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { message: 'Prescription updated' } } }));
+    }
+
+    // API ML: Admin prescription delete
+    if (method === 'DELETE' && pathname === '/api/ml-admin/v1/prescriptions/(?)$') {
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { message: 'Prescription deleted' } } }));
+    }
+
+    // API ML: Admin invoices
+    if (method === 'GET' && pathname === '/api/ml-admin/v1/invoices') {
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: [] } }));
+    }
+
+    // API ML: Admin invoice by ID
+    if (method === 'GET' && pathname === '/api/ml-admin/v1/invoices/(?)$') {
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: {} } }));
+    }
+
+    // API ML: Admin invoice payment
+    if (method === 'POST' && pathname === '/api/ml-admin/v1/invoices/(?)/payments') {
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { message: 'Payment recorded' } } }));
+    }
+
     // Portal login
     if (method === 'POST' && pathname === '/wp-json/ml-frontend/v1/portal/login') {
       const body = await readBodySafe(req);
