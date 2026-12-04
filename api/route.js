@@ -631,6 +631,13 @@ export default async function handler(req, res) {
       return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { message: 'Payment recorded' } } }));
     }
 
+    // API: Admin auth login
+    if (method === 'POST' && pathname === '/api/admin/auth/login') {
+      const body = await readBodySafe(req);
+      // Would handle admin login - simplified
+      return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ status: 200, body: { data: { message: 'Logged in' } } }));
+    }
+
     // API: Admin auth logout
     if (method === 'POST' && pathname === '/api/admin/auth/logout') {
       // Would handle admin logout - simplified
