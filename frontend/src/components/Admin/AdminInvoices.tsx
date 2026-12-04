@@ -78,9 +78,9 @@ export default function AdminInvoices({ token }: Props) {
   const loadDetail = async (id: number) => {
     setDetailLoading(true);
     try {
-      const result = await adminRequest<{ data?: { invoice: Invoice; items: InvoiceItem[]; patient: { first_name?: string; last_name?: string; patient_uid?: string } } }>(`${token}`, `/invoices/${id}`);
-      if (result.ok && result.data.data) {
-        setDetail({ invoice: result.data.data.invoice, items: result.data.data.items ?? [], patient: result.data.data.patient ?? null });
+      const result = await adminRequest<{ invoice: Invoice; items: InvoiceItem[]; patient: { first_name?: string; last_name?: string; patient_uid?: string } }>(`${token}`, `/invoices/${id}`);
+      if (result.ok && result.data.invoice) {
+        setDetail({ invoice: result.data.invoice, items: result.data.items ?? [], patient: result.data.patient ?? null });
       } else {
         setDetail(null);
       }

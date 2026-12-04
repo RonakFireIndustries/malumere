@@ -99,8 +99,8 @@ export default function AdminPrescriptions({ token }: Props) {
 
   const openEdit = async (prescription: Prescription) => {
     setEditingId(prescription.id);
-    const result = await adminRequest<{ data?: { prescription: Prescription; items?: PrescriptionItem[] } }>(token, `/prescriptions/${prescription.id}`);
-    const detail = result.ok ? result.data.data : null;
+    const result = await adminRequest<{ prescription?: Prescription; items?: PrescriptionItem[] }>(token, `/prescriptions/${prescription.id}`);
+    const detail = result.ok ? result.data : null;
     const source: Prescription = detail?.prescription ?? prescription;
     setForm({
       patient_id: Number(source.patient_id ?? 0) || 0,

@@ -17,16 +17,23 @@ export async function adminRequest<T>(token: string, path: string, init?: Reques
     cache: 'no-store',
   });
   const text = await response.text();
-  let data: T;
+  let parsed: unknown;
   try {
-    data = text ? (JSON.parse(text) as T) : ({} as T);
+    parsed = text ? JSON.parse(text) : {};
   } catch {
-    data = {} as T;
+    parsed = {};
   }
 
-  const payload = (data ?? {}) as T & { message?: string; data?: { message?: string } };
-  if (!payload.message && payload.data?.message) {
-    payload.message = payload.data.message;
+  // The backend wraps admin payloads as { data: ... }. Unwrap that envelope
+  // so callers work with the resource itself (items, appointment, etc.).
+  // Login is the exception: it returns token/expires_at/admin at the top level.
+  let payload: Record<string, unknown> =
+    parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  const envelope = payload.data;
+  if (envelope && typeof envelope === 'object' && !Array.isArray(envelope)) {
+    payload = envelope as Record<string, unknown>;
   }
 
   // A 401 means the stored session token is no longer valid (for example,
@@ -36,7 +43,7 @@ export async function adminRequest<T>(token: string, path: string, init?: Reques
     window.dispatchEvent(new Event(ADMIN_SESSION_EXPIRED_EVENT));
   }
 
-  return { ok: response.ok, status: response.status, data: data ?? ({} as T) };
+  return { ok: response.ok, status: response.status, data: payload as T };
 }
 
 export async function adminLogin(username: string, password: string): Promise<{ ok: boolean; status: number; data: { token?: string; expires_at?: number; admin?: { name?: string }; message?: string } }> {

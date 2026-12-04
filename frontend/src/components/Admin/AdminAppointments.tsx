@@ -77,7 +77,7 @@ export default function AdminAppointments({ token }: Props) {
   }, [load]);
 
   const setStatusFor = async (appointment: AdminAppointment, nextStatus: string) => {
-    const result = await adminRequest<{ data?: { appointment?: AdminAppointment } }>(token, `/appointments/${appointment.id}/status`, {
+    const result = await adminRequest<{ appointment?: AdminAppointment }>(token, `/appointments/${appointment.id}/status`, {
       method: 'POST',
       body: JSON.stringify({ status: nextStatus }),
     });
