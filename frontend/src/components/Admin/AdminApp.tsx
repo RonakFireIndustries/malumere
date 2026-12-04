@@ -7,6 +7,8 @@ import AdminCustomers from './AdminCustomers';
 import AdminPrescriptions from './AdminPrescriptions';
 import AdminInvoices from './AdminInvoices';
 import { readAdminToken, writeAdminToken } from '@/lib/admin';
+const WP_ORIGIN = (process.env.WP_ORIGIN ?? 'http://localhost/malumere').replace(/\/$/, '');
+
 
 type AdminTab = 'appointments' | 'customers' | 'prescriptions' | 'invoices';
 
