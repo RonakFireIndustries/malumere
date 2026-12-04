@@ -1,5 +1,7 @@
 export type AdminResult<T> = { ok: boolean; status: number; data: T };
 
+export const ADMIN_SESSION_EXPIRED_EVENT = 'ml-admin-session-expired';
+
 /**
  * Call the backend admin API through the Next.js same-origin proxy,
  * sending the admin session bearer token.
@@ -21,13 +23,28 @@ export async function adminRequest<T>(token: string, path: string, init?: Reques
   } catch {
     data = {} as T;
   }
+
+  const payload = (data ?? {}) as T & { message?: string; data?: { message?: string } };
+  if (!payload.message && payload.data?.message) {
+    payload.message = payload.data.message;
+  }
+
+  // A 401 means the stored session token is no longer valid (for example,
+  // the backend restarted). Clear it and let the app return to the login form.
+  if (response.status === 401 && path !== '/auth/login' && typeof window !== 'undefined') {
+    writeAdminToken(null);
+    window.dispatchEvent(new Event(ADMIN_SESSION_EXPIRED_EVENT));
+  }
+
   return { ok: response.ok, status: response.status, data: data ?? ({} as T) };
 }
 
 export async function adminLogin(username: string, password: string): Promise<{ ok: boolean; status: number; data: { token?: string; expires_at?: number; admin?: { name?: string }; message?: string } }> {
   const result = await adminRequest<{ token?: string; expires_at?: number; admin?: { name?: string }; message?: string }>('', '/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ username, password }),
+    // Send both keys so this works with the new username field and the
+    // original email-based backend handler during rollout.
+    body: JSON.stringify({ username, email: username, password }),
   });
   if (result.ok && result.data.token) {
     writeAdminToken(result.data.token);

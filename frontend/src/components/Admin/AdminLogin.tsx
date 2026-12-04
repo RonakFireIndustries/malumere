@@ -3,9 +3,9 @@
 import { useEffect, useState } from 'react';
 import { adminLogin } from '@/lib/admin';
 
-type Props = { onSuccess: (token: string) => void };
+type Props = { onSuccess: (token: string) => void; notice?: string };
 
-export default function AdminLogin({ onSuccess }: Props) {
+export default function AdminLogin({ onSuccess, notice }: Props) {
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -63,6 +63,12 @@ export default function AdminLogin({ onSuccess }: Props) {
             <h2 className="admin-auth__title">Sign in to Admin</h2>
             <p className="admin-auth__sub">Use your clinic staff credentials to continue.</p>
           </div>
+
+          {notice ? (
+            <p className="admin-auth__notice" role="status">
+              {notice}
+            </p>
+          ) : null}
 
           <div className="admin-auth__field">
             <label htmlFor="admin-username">Username</label>

@@ -581,15 +581,25 @@ body:has(.admin-auth) .site-main {
   box-shadow: 0 0 0 3px rgba(216, 183, 124, 0.14);
 }
 
+.admin-auth__notice,
 .admin-auth__error {
   margin: -4px 0 18px;
   padding: 12px 14px;
-  border: 1px solid rgba(239, 68, 68, 0.35);
   border-radius: 10px;
-  background: rgba(239, 68, 68, 0.1);
-  color: #fca5a5;
   font-size: 13px;
   line-height: 1.5;
+}
+
+.admin-auth__notice {
+  border: 1px solid rgba(216, 183, 124, 0.35);
+  background: rgba(216, 183, 124, 0.1);
+  color: #f0d9ad;
+}
+
+.admin-auth__error {
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.1);
+  color: #fca5a5;
 }
 
 .admin-auth__submit {

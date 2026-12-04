@@ -6,8 +6,7 @@ import AdminAppointments from './AdminAppointments';
 import AdminCustomers from './AdminCustomers';
 import AdminPrescriptions from './AdminPrescriptions';
 import AdminInvoices from './AdminInvoices';
-import { readAdminToken, writeAdminToken } from '@/lib/admin';
-
+import { ADMIN_SESSION_EXPIRED_EVENT, readAdminToken, writeAdminToken } from '@/lib/admin';
 
 type AdminTab = 'appointments' | 'customers' | 'prescriptions' | 'invoices';
 
@@ -22,11 +21,22 @@ export default function AdminApp() {
   const [token, setToken] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [tab, setTab] = useState<AdminTab>('appointments');
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     const stored = readAdminToken();
     setToken(stored);
     setReady(true);
+  }, []);
+
+  useEffect(() => {
+    const handleExpired = () => {
+      writeAdminToken(null);
+      setToken(null);
+      setNotice('Your session expired. Please sign in again.');
+    };
+    window.addEventListener(ADMIN_SESSION_EXPIRED_EVENT, handleExpired);
+    return () => window.removeEventListener(ADMIN_SESSION_EXPIRED_EVENT, handleExpired);
   }, []);
 
   const logout = async () => {
@@ -47,7 +57,15 @@ export default function AdminApp() {
   };
 
   if (!ready || !token) {
-    return <AdminLogin onSuccess={(value) => setToken(value)} />;
+    return (
+      <AdminLogin
+        notice={notice}
+        onSuccess={(value) => {
+          setNotice('');
+          setToken(value);
+        }}
+      />
+    );
   }
 
   return (
