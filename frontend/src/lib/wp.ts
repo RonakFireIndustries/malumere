@@ -5,10 +5,6 @@ export const wpBridgeBase = `${WP_ORIGIN}/wp-json/ml-frontend/v1/`;
 export const wpContactUrl = `${WP_ORIGIN}/wp-json/ml/v1/contact`;
 export const wpAdminBase = `${WP_ORIGIN}/wp-json/ml-admin/v1/`;
 export const wpHomeUrl = `${WP_ORIGIN}/`;
-export const wpBridgeBase = `${WP_ORIGIN}/wp-json/ml-frontend/v1/`;
-export const wpContactUrl = `${WP_ORIGIN}/wp-json/ml/v1/contact`;
-export const wpAdminBase = `${WP_ORIGIN}/wp-json/ml-admin/v1/`;
-export const wpHomeUrl = `${WP_ORIGIN}/`;
 
 const forwardedHeaders = [
   'accept',
