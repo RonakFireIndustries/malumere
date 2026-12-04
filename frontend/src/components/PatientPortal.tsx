@@ -2,8 +2,6 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 
-const WP_ORIGIN = process.env.WP_ORIGIN ?? 'http://localhost/malumere';
-
 type Session = {
   patient: { name: string; uid: string };
   html: string;

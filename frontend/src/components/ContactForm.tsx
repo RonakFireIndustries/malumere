@@ -2,8 +2,6 @@
 
 import { useState, type FormEvent } from 'react';
 
-const WP_ORIGIN = process.env.WP_ORIGIN ?? 'http://localhost/malumere';
-
 const subjects = [
   'Consultation',
   'Acne / Acne Scars',
@@ -26,7 +24,7 @@ export default function ContactForm() {
     setMessage('');
 
     try {
-      const response = await fetch(`${WP_ORIGIN}/api/contact/`, {
+      const response = await fetch(`/api/contact/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

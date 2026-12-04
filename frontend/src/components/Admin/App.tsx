@@ -3,8 +3,6 @@
 import { useEffect, useState } from 'react';
 import AdminLogin from './AdminLogin';
 import AdminAppointments from './AdminAppointments';
-
-const WP_ORIGIN = process.env.WP_ORIGIN ?? 'http://localhost/malumere';
 import AdminCustomers from './AdminCustomers';
 import AdminPrescriptions from './AdminPrescriptions';
 import AdminInvoices from './AdminInvoices';
@@ -34,7 +32,7 @@ export default function AdminApp() {
     const current = token;
     if (current) {
       try {
-        await fetch(`${WP_ORIGIN}/api/admin/auth/logout`, {
+        await fetch(`/api/admin/auth/logout`, {
           method: 'POST',
           headers: { 'content-type': 'application/json', authorization: `Bearer ${current}` },
           cache: 'no-store',
