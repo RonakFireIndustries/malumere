@@ -473,9 +473,39 @@ async function handlePortalLogin(body, ip) {
 /* HTTP server                                                       */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Map the clean /api/... URLs used by the frontend onto the original
+ * WordPress-style backend routes. The old routes stay available for callers
+ * that still use them.
+ */
+function normalizeApiPath(pathname) {
+  let path = String(pathname ?? '').replace(/\/+$/, '') || '/';
+  const aliases = [
+    [/^\/api\/config$/, '/wp-json/ml-frontend/v1/config'],
+    [/^\/api\/contact$/, '/wp-json/ml/v1/contact'],
+    [/^\/api\/appointment(?=\/)/, '/wp-json/ml-clinic/v1/appointments'],
+    [/^\/api\/wp\/appointments(?=\/)/, '/wp-json/ml-clinic/v1/appointments'],
+    [/^\/api\/wp\/invoices(?=\/)/, '/wp-json/ml-clinic/v1/invoices'],
+    [/^\/api\/wp\/portal(?=\/)/, '/wp-json/ml-clinic/v1/portal'],
+    [/^\/api\/admin(?=\/)/, '/wp-json/ml-admin/v1'],
+    [/^\/api\/portal(?=\/)/, '/wp-json/ml-frontend/v1/portal'],
+    [/^\/api\/ml-frontend(?=\/)/, '/wp-json/ml-frontend'],
+    [/^\/api\/ml-clinic(?=\/)/, '/wp-json/ml-clinic'],
+    [/^\/api\/ml-admin(?=\/)/, '/wp-json/ml-admin'],
+    [/^\/api\/ml(?=\/)/, '/wp-json/ml'],
+  ];
+  for (const [pattern, replacement] of aliases) {
+    if (pattern.test(path)) return path.replace(pattern, replacement);
+  }
+  return path;
+}
+
 const server = http.createServer(async (req, res) => {
   const started = Date.now();
-  const url = new URL(req.url ?? '/', 'http://localhost');
+  const requestUrl = new URL(req.url ?? '/', 'http://localhost');
+  requestUrl.pathname = normalizeApiPath(requestUrl.pathname);
+  req.url = `${requestUrl.pathname}${requestUrl.search}`;
+  const url = requestUrl;
   const pathname = url.pathname;
   const method = (req.method ?? 'GET').toUpperCase();
   try {

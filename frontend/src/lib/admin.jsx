@@ -24,10 +24,10 @@ export async function adminRequest<T>(token: string, path: string, init?: Reques
   return { ok: response.ok, status: response.status, data: data ?? ({} as T) };
 }
 
-export async function adminLogin(email: string, password: string): Promise<{ ok: boolean; status: number; data: { token?: string; expires_at?: number; admin?: { name?: string }; message?: string } }> {
+export async function adminLogin(username: string, password: string): Promise<{ ok: boolean; status: number; data: { token?: string; expires_at?: number; admin?: { name?: string }; message?: string } }> {
   const result = await adminRequest<{ token?: string; expires_at?: number; admin?: { name?: string }; message?: string }>('', '/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ username, password }),
   });
   if (result.ok && result.data.token) {
     writeAdminToken(result.data.token);

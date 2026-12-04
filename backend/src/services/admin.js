@@ -106,7 +106,7 @@ export function authenticateAdmin(req) {
 /* ------------------------------------------------------------------ */
 
 export async function handleAdminLogin(body) {
-  const email = String(body?.email ?? '').trim().toLowerCase();
+  const email = String(body?.username ?? body?.email ?? '').trim().toLowerCase();
   const password = String(body?.password ?? '');
   const expectedUser = String(env.admin.user ?? 'admin').toLowerCase();
   const expectedPassword = String(env.admin.password ?? 'admin123');

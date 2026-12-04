@@ -7,7 +7,6 @@ import AdminCustomers from './AdminCustomers';
 import AdminPrescriptions from './AdminPrescriptions';
 import AdminInvoices from './AdminInvoices';
 import { readAdminToken, writeAdminToken } from '@/lib/admin';
-const WP_ORIGIN = (process.env.WP_ORIGIN ?? 'http://localhost/malumere').replace(/\/$/, '');
 
 
 type AdminTab = 'appointments' | 'customers' | 'prescriptions' | 'invoices';
@@ -34,7 +33,7 @@ export default function AdminApp() {
     const current = token;
     if (current) {
       try {
-        await fetch(`${WP_ORIGIN}/api/admin/auth/logout`, {
+        await fetch('/api/admin/auth/logout', {
           method: 'POST',
           headers: { 'content-type': 'application/json', authorization: `Bearer ${current}` },
           cache: 'no-store',
@@ -47,20 +46,8 @@ export default function AdminApp() {
     setToken(null);
   };
 
-  if (!ready) {
-    return (
-      <div className="admin admin--auth-page">
-        <AdminLogin onSuccess={(value) => setToken(value)} />
-      </div>
-    );
-  }
-
-  if (!token) {
-    return (
-      <div className="admin admin--auth-page">
-        <AdminLogin onSuccess={(value) => setToken(value)} />
-      </div>
-    );
+  if (!ready || !token) {
+    return <AdminLogin onSuccess={(value) => setToken(value)} />;
   }
 
   return (
