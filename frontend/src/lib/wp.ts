@@ -1,5 +1,6 @@
 const WP_ORIGIN = (process.env.WP_ORIGIN ?? 'http://localhost/malumere').replace(/\/$/, '');
 
+export { WP_ORIGIN as wpOrigin };
 export const wpRestBase = `${WP_ORIGIN}/wp-json/ml-clinic/v1/`;
 export const wpBridgeBase = `${WP_ORIGIN}/wp-json/ml-frontend/v1/`;
 export const wpContactUrl = `${WP_ORIGIN}/wp-json/ml/v1/contact`;
