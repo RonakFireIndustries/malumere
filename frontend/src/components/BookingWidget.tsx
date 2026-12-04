@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
+// API base URL from environment
+const WP_ORIGIN = process.env.WP_ORIGIN ?? 'http://localhost/malumere';
+
 type BookingConfig = {
   bookingNonce: string;
   restNonce: string;
@@ -76,7 +79,9 @@ function newIdempotency() {
 }
 
 async function api<T>(url: string, init?: RequestInit): Promise<{ ok: boolean; status: number; data: T }> {
-  const response = await fetch(url, init);
+  // Prepend WP_ORIGIN if URL is not absolute
+  const fullUrl = url.startsWith('http') ? url : `${WP_ORIGIN}${url}`;
+  const response = await fetch(fullUrl, init);
   const text = await response.text();
   let data: T;
   try {

@@ -32,7 +32,7 @@ export default function AdminApp() {
     const current = token;
     if (current) {
       try {
-        await fetch('/api/admin/auth/logout', {
+        await fetch(`${WP_ORIGIN}/api/admin/auth/logout`, {
           method: 'POST',
           headers: { 'content-type': 'application/json', authorization: `Bearer ${current}` },
           cache: 'no-store',

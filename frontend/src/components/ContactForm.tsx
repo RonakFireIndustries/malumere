@@ -24,7 +24,7 @@ export default function ContactForm() {
     setMessage('');
 
     try {
-      const response = await fetch('/api/contact/', {
+      const response = await fetch(`${WP_ORIGIN}/api/contact/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
