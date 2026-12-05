@@ -5,6 +5,8 @@ import { audit } from './patients.js';
 import { STATUSES, transition as transitionAppointment } from './appointments.js';
 import { listPatients, getPatient } from './patients.js';
 import { listInvoices, getInvoice, itemsForInvoice, recalc } from './invoices.js';
+import { listInventoryItems, getInventoryItem, createInventoryItem, updateInventoryItem, adjustInventoryStock } from './inventory.js';
+
 import { isValidDate } from '../util.js';
 
 const ADMIN_TOKEN_TTL_SECONDS = 8 * 60 * 60;
@@ -389,4 +391,31 @@ export async function handleAdminInvoicePayment({ id, amount, method }) {
   const recalculated = await recalc(Number(invoice.id));
   await audit('payment_completed_manual', 'payment', paymentId, `Manual payment recorded for invoice ${String(invoice.invoice_number ?? '')}`);
   return { status: 200, body: { data: { invoice: recalculated, payment: { id: paymentId } } } };
+}
+
+/* ------------------------------------------------------------------ */
+/* Inventory / medicines                                               */
+/* ------------------------------------------------------------------ */
+
+export async function handleAdminInventory(args = {}) {
+  const result = await listInventoryItems(args);
+  return { status: 200, body: { data: result } };
+}
+
+export async function handleAdminInventoryItem(id) {
+  const result = await getInventoryItem(id);
+  if (!result) return { status: 404, body: { data: { message: 'Inventory item not found.' } } };
+  return { status: 200, body: { data: result } };
+}
+
+export async function handleAdminCreateInventoryItem(body) {
+  return createInventoryItem(body);
+}
+
+export async function handleAdminUpdateInventoryItem({ id, ...body }) {
+  return updateInventoryItem(id, body);
+}
+
+export async function handleAdminAdjustInventory({ id, change_quantity, reason }) {
+  return adjustInventoryStock(id, { change_quantity, reason });
 }

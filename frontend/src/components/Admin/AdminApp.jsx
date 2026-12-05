@@ -5,12 +5,14 @@ import AdminAppointments from './AdminAppointments';
 import AdminCustomers from './AdminCustomers';
 import AdminPrescriptions from './AdminPrescriptions';
 import AdminInvoices from './AdminInvoices';
+import AdminInventory from './AdminInventory';
 import { ADMIN_SESSION_EXPIRED_EVENT, readAdminToken, writeAdminToken } from '@/lib/admin';
 const TABS = [
     { key: 'appointments', label: 'Bookings' },
     { key: 'customers', label: 'Customers' },
     { key: 'prescriptions', label: 'Prescriptions' },
     { key: 'invoices', label: 'Invoices & Payments' },
+    { key: 'inventory', label: 'Inventory' },
 ];
 export default function AdminApp() {
     const [token, setToken] = useState(null);
@@ -57,7 +59,7 @@ export default function AdminApp() {
     return (<div className="admin">
       <aside className="admin__sidebar">
         <div className="admin__brand">
-          <span className="admin__brand-name">Ma Lumière</span>
+          <span className="admin__brand-name">Ma LumiA"re</span>
           <span className="admin__brand-sub">Clinic Operations</span>
         </div>
         <nav className="admin__nav">
@@ -73,7 +75,7 @@ export default function AdminApp() {
         <header className="admin__topbar">
           <div>
             <h1 className="admin__page-title">Admin</h1>
-            <p className="admin__page-sub">Manage bookings, customers, prescriptions and invoices.</p>
+            <p className="admin__page-sub">Manage bookings, customers, prescriptions, invoices, and medicine inventory.</p>
           </div>
           <button type="button" className="btn btn--outline" onClick={() => void logout()}>Sign out</button>
         </header>
@@ -82,6 +84,7 @@ export default function AdminApp() {
           {tab === 'customers' ? <AdminCustomers token={token}/> : null}
           {tab === 'prescriptions' ? <AdminPrescriptions token={token}/> : null}
           {tab === 'invoices' ? <AdminInvoices token={token}/> : null}
+          {tab === 'inventory' ? <AdminInventory token={token}/> : null}
         </main>
       </div>
     </div>);

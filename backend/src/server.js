@@ -791,6 +791,51 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, result.status, result.body);
     }
 
+    if (method === 'GET' && pathname === '/wp-json/ml-admin/v1/inventory') {
+      const ok = await adminGuard(req, res);
+      if (!ok) return;
+      const result = await admin.handleAdminInventory({
+        search: url.searchParams.get('search') ?? '',
+        stock: url.searchParams.get('stock') ?? '',
+        page: Number(url.searchParams.get('page') ?? 1) || 1,
+        perPage: Number(url.searchParams.get('perPage') ?? 20) || 20,
+      });
+      return sendJson(res, result.status, result.body);
+    }
+
+    if (method === 'POST' && pathname === '/wp-json/ml-admin/v1/inventory') {
+      const ok = await adminGuard(req, res);
+      if (!ok) return;
+      const body = await readBodySafe(req);
+      const result = await admin.handleAdminCreateInventoryItem(body);
+      return sendJson(res, result.status, result.body);
+    }
+
+    const adminInventoryAdjustMatch = /^\/wp-json\/ml-admin\/v1\/inventory\/(\d+)\/adjust\/?$/.exec(pathname);
+    if (method === 'POST' && adminInventoryAdjustMatch) {
+      const ok = await adminGuard(req, res);
+      if (!ok) return;
+      const body = await readBodySafe(req);
+      const result = await admin.handleAdminAdjustInventory({ id: Number(adminInventoryAdjustMatch[1]), change_quantity: body?.change_quantity, reason: body?.reason });
+      return sendJson(res, result.status, result.body);
+    }
+
+    const adminInventoryMatch = /^\/wp-json\/ml-admin\/v1\/inventory\/(\d+)\/?$/.exec(pathname);
+    if (method === 'GET' && adminInventoryMatch) {
+      const ok = await adminGuard(req, res);
+      if (!ok) return;
+      const result = await admin.handleAdminInventoryItem(Number(adminInventoryMatch[1]));
+      return sendJson(res, result.status, result.body);
+    }
+
+    if (method === 'PUT' && adminInventoryMatch) {
+      const ok = await adminGuard(req, res);
+      if (!ok) return;
+      const body = await readBodySafe(req);
+      const result = await admin.handleAdminUpdateInventoryItem({ id: Number(adminInventoryMatch[1]), ...body });
+      return sendJson(res, result.status, result.body);
+    }
+
     return sendJson(res, 404, { data: { message: 'Not found.' } });
   } catch (error) {
     console.error('[ml-backend] Unhandled error', { method, pathname, error: String(error?.message ?? error), stack: String(error?.stack ?? '') });
