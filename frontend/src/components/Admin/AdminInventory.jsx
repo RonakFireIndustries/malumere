@@ -194,9 +194,10 @@ export default function AdminInventory({ token }) {
             <label className="admin__field"><span>Brand</span><input className="admin__input" value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} /></label>
             <label className="admin__field"><span>SKU / Code</span><input className="admin__input" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} /></label>
             <label className="admin__field"><span>Unit</span><input className="admin__input" placeholder="tablet, ml, tube…" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} /></label>
-            {!editing ? (
-              <label className="admin__field"><span>Opening stock</span><input className="admin__input" type="number" min="0" value={form.stock_quantity} onChange={(e) => setForm({ ...form, stock_quantity: e.target.value })} /></label>
-            ) : null}
+            <label className="admin__field">
+              <span>{editing ? 'Current stock (adjust below)' : 'Quantity (opening stock)'}</span>
+              <input className="admin__input" type="number" min="0" value={form.stock_quantity} onChange={(e) => setForm({ ...form, stock_quantity: e.target.value })} disabled={!!editing} />
+            </label>
             <label className="admin__field"><span>Reorder level</span><input className="admin__input" type="number" min="0" value={form.reorder_level} onChange={(e) => setForm({ ...form, reorder_level: e.target.value })} /></label>
             <label className="admin__field"><span>Unit price</span><input className="admin__input" type="number" min="0" step="0.01" value={form.unit_price} onChange={(e) => setForm({ ...form, unit_price: e.target.value })} /></label>
             <label className="admin__field"><span>Status</span>
