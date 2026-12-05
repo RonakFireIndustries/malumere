@@ -1,5 +1,5 @@
 import ContactForm from '@/components/ContactForm';
-import { ContactInfo, PageHero, SectionHead } from '@/components/common';
+import { ContactInfo, LocalBusinessSchema, PageHero, SectionHead } from '@/components/common';
 import { pageBySlug } from '@/data';
 const page = pageBySlug.contact;
 export const metadata = {
@@ -9,6 +9,7 @@ export const metadata = {
 };
 export default function ContactPage() {
     return (<>
+      <LocalBusinessSchema path="/contact/" />
       <PageHero title={page?.title ?? 'Contact'} lead={page?.excerpt} crumbs={[{ label: 'Home', url: '/' }, { label: 'Contact' }]} currentPath="/contact/"/>
       <section className="section contact" id="contact">
         <div className="container">

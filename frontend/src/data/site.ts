@@ -20,14 +20,14 @@ export const site: SiteInfo = {
 };
 
 export const clinic: ClinicInfo = {
-  "name": "MA LUMIÈRE",
-  "address": "Shop No. 117, 1st Floor, Ma Lumière Clinic, Vasudev Sky High, Kanakia Road, Beverly Park, Mira Road East, Maharashtra 401105, India",
-  "addressAlt": "Shop no. 117 1st floor Ma lumiere clinic , Vasudev sky high , Kanakia  Rd, Om Ram Sagar phase 1 . beverly park, mira rd east 401105",
+  "name": "Ma Lumière",
+  "address": "Shop No. 117, 1st Floor, Vasudev Sky High, Kanakia Road, Beverly Park, Mira Road East, Maharashtra 401105, India",
+  "addressAlt": "Shop No. 117, 1st Floor, Vasudev Sky High, Kanakia Road, Beverly Park, Mira Road East, Maharashtra 401105",
   "phone": "+91 99878 02355",
   "phoneHref": "+919987802355",
   "email": "malumiere2026@gmail.com",
   "whatsapp": "9987802355",
-  "hours": "Tuesday – Saturday · 12:00 pm – 9:00 pm\nSunday · 12:00 pm – 5:00 pm\nMonday · Closed",
+  "hours": "Tuesday - Saturday: 12:00 PM - 9:00 PM\nSunday: 12:00 PM - 5:00 PM\nMonday: Closed",
   "directionsUrl": "https://www.google.com/maps/dir/?api=1&destination=Shop%20No.%20117%2C%201st%20Floor%2C%20Ma%20Lumi%C3%A8re%20Clinic%2C%20Vasudev%20Sky%20High%2C%20Kanakia%20Road%2C%20Beverly%20Park%2C%20Mira%20Road%20East%2C%20Maharashtra%20401105%2C%20India",
   "gbpUrl": "",
   "socials": {}
@@ -143,11 +143,11 @@ export const navigation: Navigation = {
 
 export const pluginSettings: PluginSettings = {
   "clinic": {
-    "clinic_name": "Ma Lumière Clinic",
-    "address": "Shop no. 117 1st floor Ma lumiere clinic , Vasudev sky high , Kanakia  Rd, Om Ram Sagar phase 1 . beverly park, mira rd east 401105",
-    "phone": "9987802355",
+    "clinic_name": "Ma Lumière",
+    "address": "Shop No. 117, 1st Floor, Vasudev Sky High, Kanakia Road, Beverly Park, Mira Road East, Maharashtra 401105, India",
+    "phone": "+919987802355",
     "email": "malumiere2026@gmail.com",
-    "website": "",
+    "website": "https://www.ma-lumiere.in",
     "logo_id": 0
   },
   "doctor": {
@@ -158,46 +158,18 @@ export const pluginSettings: PluginSettings = {
   },
   "appointments": {
     "appointment_duration": 30,
-    "opening_time": "09:00",
-    "closing_time": "17:00",
-    "working_days": [],
+    "opening_time": "12:00",
+    "closing_time": "21:00",
+    "working_days": ["tue", "wed", "thu", "fri", "sat", "sun"],
     "booking_buffer": 15,
     "days": {
-      "mon": {
-        "enabled": 1,
-        "open": "12:00",
-        "close": "21:00"
-      },
-      "tue": {
-        "enabled": 1,
-        "open": "12:00",
-        "close": "21:00"
-      },
-      "wed": {
-        "enabled": 1,
-        "open": "09:00",
-        "close": "17:00"
-      },
-      "thu": {
-        "enabled": 1,
-        "open": "09:00",
-        "close": "17:00"
-      },
-      "fri": {
-        "enabled": 1,
-        "open": "09:00",
-        "close": "17:00"
-      },
-      "sat": {
-        "enabled": 1,
-        "open": "09:00",
-        "close": "17:00"
-      },
-      "sun": {
-        "enabled": 0,
-        "open": "09:00",
-        "close": "14:00"
-      }
+      "mon": { "enabled": 0, "open": "12:00", "close": "21:00" },
+      "tue": { "enabled": 1, "open": "12:00", "close": "21:00" },
+      "wed": { "enabled": 1, "open": "12:00", "close": "21:00" },
+      "thu": { "enabled": 1, "open": "12:00", "close": "21:00" },
+      "fri": { "enabled": 1, "open": "12:00", "close": "21:00" },
+      "sat": { "enabled": 1, "open": "12:00", "close": "21:00" },
+      "sun": { "enabled": 1, "open": "12:00", "close": "17:00" }
     },
     "max_advance_days": 30,
     "default_doctor": 0,

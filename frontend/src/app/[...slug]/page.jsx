@@ -1,13 +1,17 @@
 import { notFound } from 'next/navigation';
 import { CtaSection, PageHero, RichText } from '@/components/common';
 import { pages } from '@/data';
+const EXCLUDED_SLUGS = new Set(['sample-page']);
+
 function findPage(slug) {
+    if (slug.some((part) => EXCLUDED_SLUGS.has(part)))
+        return null;
     const path = `/${slug.join('/')}/`;
-    return pages.find((page) => page.path === path && page.content);
+    return pages.find((page) => page.path === path && page.content && !EXCLUDED_SLUGS.has(page.slug));
 }
 export async function generateStaticParams() {
     return pages
-        .filter((page) => page.content && page.template === 'default')
+        .filter((page) => page.content && page.template === 'default' && !EXCLUDED_SLUGS.has(page.slug))
         .map((page) => ({ slug: page.path.split('/').filter(Boolean) }));
 }
 export async function generateMetadata({ params }) {

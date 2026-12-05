@@ -3,6 +3,9 @@ import { notFound } from 'next/navigation';
 import { CtaSection, PageHero, RichText } from '@/components/common';
 import Icon from '@/components/Icon';
 import { posts } from '@/data';
+
+const DEFAULT_OG_IMAGE = '/assets/images/hero.jpg';
+
 function findPost(params) {
     const target = `/${params.year}/${params.month}/${params.day}/${params.slug}/`;
     return posts.find((post) => post.path === target);
@@ -12,16 +15,25 @@ export async function generateMetadata({ params }) {
     const post = findPost(resolved);
     if (!post)
         return {};
+    const image = post.image || post.featuredImage || DEFAULT_OG_IMAGE;
+    const description = post.seo.description || post.excerpt;
     return {
         title: post.seo.title || post.title,
-        description: post.seo.description || post.excerpt,
+        description,
         alternates: { canonical: post.path },
         openGraph: {
             type: 'article',
             title: post.title,
-            description: post.excerpt,
+            description,
             publishedTime: post.date,
             url: post.path,
+            images: [{ url: image, width: 1200, height: 630, alt: post.title }],
+        },
+        twitter: {
+            card: 'summary_large_image',
+            title: post.title,
+            description,
+            images: [image],
         },
     };
 }
@@ -37,7 +49,31 @@ export default async function BlogPostPage({ params }) {
     if (!post)
         notFound();
     const others = posts.filter((item) => item.id !== post.id).slice(0, 2);
+    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.ma-lumiere.in').replace(/\/$/, '');
+    const image = post.image || post.featuredImage || DEFAULT_OG_IMAGE;
+    const imageUrl = image.startsWith('http') ? image : `${siteUrl}${image}`;
+    const blogPostingSchema = {
+        '@context': 'https://schema.org',
+        '@type': 'BlogPosting',
+        headline: post.title,
+        description: post.seo?.description || post.excerpt,
+        datePublished: post.date,
+        dateModified: post.modified || post.date,
+        mainEntityOfPage: `${siteUrl}${post.path}`,
+        image: [imageUrl],
+        author: {
+            '@type': 'Physician',
+            name: 'Dr. Rishita Ray',
+            url: `${siteUrl}/about/`,
+        },
+        publisher: {
+            '@type': 'Organization',
+            name: 'Ma Lumière',
+            logo: { '@type': 'ImageObject', url: `${siteUrl}/assets/images/logo-mark.png` },
+        },
+    };
     return (<>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(blogPostingSchema).replace(/</g, '\\u003c') }} />
       <PageHero title={post.title} lead={post.excerpt} crumbs={[{ label: 'Home', url: '/' }, { label: 'Blog', url: '/blog/' }, { label: post.title }]} currentPath={post.path}/>
 
       <article className="section">

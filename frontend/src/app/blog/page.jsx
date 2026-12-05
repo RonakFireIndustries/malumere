@@ -16,10 +16,12 @@ export default function BlogPage() {
         <div className="container">
           <SectionHead eyebrow="From the clinic" title="Notes on skin, treatment and care" lead="Clear, consultation-led guidance from Ma Lumière in Mira Road East."/>
           <div className="posts-grid">
-            {posts.map((post) => (<article className="card" key={post.id} data-reveal="up">
+            {posts.map((post) => {
+              const image = post.image || post.featuredImage || '/assets/images/hero.jpg';
+              return (<article className="card" key={post.id} data-reveal="up">
                 <Link className="card__media" href={post.path} tabIndex={-1} aria-hidden="true">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/assets/images/hero.jpg" alt="" loading="lazy" decoding="async"/>
+                  <img src={image} alt={post.title} loading="lazy" decoding="async"/>
                 </Link>
                 <div className="card__body">
                   <p className="post-card__meta">
@@ -37,7 +39,8 @@ export default function BlogPage() {
                     </Link>
                   </p>
                 </div>
-              </article>))}
+              </article>);
+            })}
           </div>
         </div>
       </section>

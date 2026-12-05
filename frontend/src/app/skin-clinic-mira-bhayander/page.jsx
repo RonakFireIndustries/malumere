@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import Icon from '@/components/Icon';
-import { Breadcrumbs, CtaSection, Journey, RichText, SectionHead, TreatmentCard, } from '@/components/common';
+import { Breadcrumbs, CtaSection, Journey, LocalBusinessSchema, RichText, SectionHead, TreatmentCard, } from '@/components/common';
 import { doctor, faqs, pageBySlug, treatments } from '@/data';
 const page = pageBySlug['skin-clinic-mira-bhayander'];
 export const metadata = {
@@ -10,6 +10,7 @@ export const metadata = {
 };
 export default function LocalHubPage() {
     return (<>
+      <LocalBusinessSchema path="/skin-clinic-mira-bhayander/" />
       <section className="page-hero">
         <div className="container">
           <Breadcrumbs items={[{ label: 'Home', url: '/' }, { label: 'Skin Clinic in Mira Bhayander' }]} currentPath="/skin-clinic-mira-bhayander/"/>

@@ -5,14 +5,41 @@ import '@/styles/admin.css';
 import SiteEffects from '@/components/SiteEffects';
 import SiteFooter from '@/components/SiteFooter';
 import SiteHeader from '@/components/SiteHeader';
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.ma-lumiere.in';
+const defaultTitle = 'Ma Lumi\u00e8re | Skin & Aesthetic Clinic in Mira Road East';
+const defaultDescription = 'Ma Lumi\u00e8re is a medical skin and aesthetic care clinic in Mira Road East, offering consultations for acne, pigmentation, hair loss and injectables.';
 export const metadata = {
     metadataBase: new URL(siteUrl),
     title: {
-        default: 'Ma Lumi\u00e8re | Skin & Aesthetic Clinic in Mira Road East',
+        default: defaultTitle,
         template: '%s | Ma Lumi\u00e8re',
     },
-    description: 'Ma Lumi\u00e8re is a medical skin and aesthetic care clinic in Mira Road East, offering consultations for acne, pigmentation, hair loss and injectables.',
+    description: defaultDescription,
+    alternates: {
+        canonical: '/',
+    },
+    openGraph: {
+        type: 'website',
+        locale: 'en_IN',
+        url: '/',
+        siteName: 'Ma Lumi\u00e8re',
+        title: defaultTitle,
+        description: defaultDescription,
+        images: [
+            {
+                url: '/assets/images/hero.jpg',
+                width: 1200,
+                height: 630,
+                alt: 'Ma Lumi\u00e8re skin and aesthetic clinic in Mira Road East',
+            },
+        ],
+    },
+    twitter: {
+        card: 'summary_large_image',
+        title: defaultTitle,
+        description: defaultDescription,
+        images: ['/assets/images/hero.jpg'],
+    },
     icons: {
         icon: '/favicon.ico',
         apple: '/assets/images/apple-touch-icon.png',

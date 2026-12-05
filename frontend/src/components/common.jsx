@@ -7,7 +7,7 @@ export function RichText({ html, className = 'entry-content' }) {
 export function Breadcrumbs({ items, currentPath }) {
     if (!items.length)
         return null;
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.ma-lumiere.in';
     const schema = {
         '@context': 'https://schema.org',
         '@type': 'BreadcrumbList',
@@ -201,6 +201,78 @@ export function TreatmentCard({ treatment }) {
       </div>
     </article>);
 }
+export function LocalBusinessSchema({ path = '/' }) {
+    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.ma-lumiere.in').replace(/\/$/, '');
+    const sameAs = [clinic.gbpUrl, clinic.socials?.instagram, clinic.socials?.facebook, clinic.socials?.youtube, clinic.socials?.linkedin].filter(Boolean);
+    const schema = {
+        '@context': 'https://schema.org',
+        '@graph': [
+            {
+                '@type': 'MedicalClinic',
+                '@id': `${siteUrl}/#clinic`,
+                name: 'Ma Lumière',
+                alternateName: clinic.name,
+                description: 'Consultation-led skin, hair and laser clinic in Mira Road East, serving Mira Bhayander.',
+                url: `${siteUrl}/`,
+                telephone: '+91-99878-02355',
+                email: clinic.email,
+                image: `${siteUrl}/assets/images/hero.jpg`,
+                logo: `${siteUrl}/assets/images/logo-mark.png`,
+                priceRange: '₹₹',
+                address: {
+                    '@type': 'PostalAddress',
+                    streetAddress: 'Shop No. 117, 1st Floor, Vasudev Sky High, Kanakia Road, Beverly Park',
+                    addressLocality: 'Mira Road East',
+                    addressRegion: 'Maharashtra',
+                    postalCode: '401105',
+                    addressCountry: 'IN',
+                },
+                areaServed: ['Mira Road East', 'Mira Bhayander', 'Bhayander East', 'Bhayander West', 'Kashimira', 'Dahisar', 'Thane'],
+                openingHoursSpecification: [
+                    { '@type': 'OpeningHoursSpecification', dayOfWeek: ['Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], opens: '12:00', closes: '21:00' },
+                    { '@type': 'OpeningHoursSpecification', dayOfWeek: 'Sunday', opens: '12:00', closes: '17:00' },
+                ],
+                hasMap: clinic.directionsUrl || undefined,
+                ...(sameAs.length ? { sameAs } : {}),
+                medicalSpecialty: ['Dermatology'],
+                availableService: [
+                    { '@type': 'Service', name: 'Skin consultation and treatment planning' },
+                    { '@type': 'Service', name: 'Acne and acne scar treatment' },
+                    { '@type': 'Service', name: 'Pigmentation treatment' },
+                    { '@type': 'Service', name: 'Laser hair reduction' },
+                    { '@type': 'Service', name: 'Hair loss treatment' },
+                ],
+            },
+            {
+                '@type': 'Physician',
+                '@id': `${siteUrl}/#physician`,
+                name: 'Dr. Rishita Ray',
+                jobTitle: 'Founder & Aesthetic Physician',
+                worksFor: { '@id': `${siteUrl}/#clinic` },
+                image: `${siteUrl}/uploads/2026/11/DR-IMAGE-1-900x1100.jpeg`,
+                url: `${siteUrl}/about/`,
+                medicalSpecialty: 'Dermatology',
+            },
+            {
+                '@type': 'WebPage',
+                '@id': `${siteUrl}${path}#webpage`,
+                url: `${siteUrl}${path}`,
+                isPartOf: { '@id': `${siteUrl}/#website` },
+                about: { '@id': `${siteUrl}/#clinic` },
+            },
+            {
+                '@type': 'WebSite',
+                '@id': `${siteUrl}/#website`,
+                url: `${siteUrl}/`,
+                name: 'Ma Lumière',
+                publisher: { '@id': `${siteUrl}/#clinic` },
+                inLanguage: 'en-IN',
+            },
+        ],
+    };
+    return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }} />;
+}
+
 export function ContactInfo() {
     return (<div className="contact__info" data-reveal="left">
       <div className="contact-info__item">
@@ -228,8 +300,6 @@ export function ContactInfo() {
             <p className="contact-info__label">Write to us</p>
             <p className="contact-info__value">
               <a href={`mailto:${clinic.email}`}>{clinic.email}</a>
-              <br />
-              <a href="mailto:info@ma-lumiere.in">info@ma-lumiere.in</a>
             </p>
           </div>
         </div>)}

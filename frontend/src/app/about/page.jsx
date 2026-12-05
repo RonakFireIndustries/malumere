@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CtaSection, Journey, PageHero, PhilosophySection, RichText, } from '@/components/common';
+import { CtaSection, Journey, LocalBusinessSchema, PageHero, PhilosophySection, RichText, } from '@/components/common';
 import { doctor, pageBySlug } from '@/data';
 const page = pageBySlug.about;
 export const metadata = {
@@ -9,6 +9,7 @@ export const metadata = {
 };
 export default function AboutPage() {
     return (<>
+      <LocalBusinessSchema path="/about/" />
       <PageHero title={page?.title ?? 'About'} lead={page?.excerpt} crumbs={[{ label: 'Home', url: '/' }, { label: 'About' }]} currentPath="/about/"/>
 
       {page?.content && (<section className="section">

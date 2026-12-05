@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import ContactForm from '@/components/ContactForm';
 import Icon from '@/components/Icon';
-import { CtaSection, ContactInfo, FaqList, Journey, PhilosophySection, SectionHead, TreatmentCard, TrustStrip, } from '@/components/common';
+import { CtaSection, ContactInfo, FaqList, Journey, LocalBusinessSchema, PhilosophySection, SectionHead, TreatmentCard, TrustStrip, } from '@/components/common';
 import { clinic, doctor, faqs, hero, pageBySlug, treatmentCategories, treatments } from '@/data';
 const { name: doctorName, qualifications: doctorQualifications, bio: doctorBio, expertise: doctorExpertise, image: doctorImage } = doctor;
 export const metadata = {
@@ -13,6 +13,7 @@ const heroWords = hero.title.split(' ');
 const heroLastWord = heroWords.pop() ?? '';
 export default function HomePage() {
     return (<>
+      <LocalBusinessSchema path="/" />
       <section className="hero">
         {hero.background && (<div className="hero__background" aria-hidden="true" style={{ '--hero-bg': `url('${hero.background}')` }}/>)}
         <div className="container hero__inner">
