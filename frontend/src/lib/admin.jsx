@@ -24,12 +24,24 @@ export async function adminRequest(token, path, init) {
     // The backend wraps admin payloads as { data: ... }. Unwrap that envelope
     // so callers work with the resource itself (items, appointment, etc.).
     // Login is the exception: it returns token/expires_at/admin at the top level.
+    // Some deployments double-wrap the payload; unwrap repeatedly when the
+    // current level is just an envelope around a data object.
     let payload = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
         ? parsed
         : {};
-    const envelope = payload.data;
-    if (envelope && typeof envelope === 'object' && !Array.isArray(envelope)) {
-        payload = envelope;
+    while (payload &&
+        typeof payload === 'object' &&
+        !Array.isArray(payload) &&
+        !('token' in payload) &&
+        !('items' in payload) &&
+        !('invoice' in payload) &&
+        !('appointment' in payload) &&
+        !('patient' in payload) &&
+        !('prescription' in payload) &&
+        payload.data &&
+        typeof payload.data === 'object' &&
+        !Array.isArray(payload.data)) {
+        payload = payload.data;
     }
     // A 401 means the stored session token is no longer valid (for example,
     // the backend restarted). Clear it and let the app return to the login form.

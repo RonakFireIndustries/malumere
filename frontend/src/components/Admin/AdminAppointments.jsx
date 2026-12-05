@@ -18,12 +18,12 @@ export default function AdminAppointments({ token }) {
         try {
             const result = await adminRequest(token, `/appointments?status=${encodeURIComponent(status)}&patientId=&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&page=${page}&perPage=20`);
             if (result.ok) {
-                setItems(result.data.data.items ?? []);
-                setTotal(result.data.data.total ?? 0);
-                setPages(result.data.data.pages ?? 1);
+                setItems(result.data.items ?? []);
+                setTotal(result.data.total ?? 0);
+                setPages(result.data.pages ?? 1);
             }
             else {
-                setError(result.data.data?.message ?? 'Unable to load appointments.');
+                setError(result.data?.message ?? 'Unable to load appointments.');
             }
         }
         catch {
