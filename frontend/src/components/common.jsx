@@ -138,25 +138,43 @@ export function CtaSection() {
 export function FaqList({ items, prefix = 'faq' }) {
     if (!items.length)
         return null;
-    return (<div className="faq-list" data-accordion>
-      {items.map((faq) => (<div className="faq-item" key={faq.id}>
-          <h3 className="faq-item__heading">
-            <button type="button" className="faq-item__button" id={`${prefix}-button-${faq.id}`} aria-expanded="false" aria-controls={`${prefix}-panel-${faq.id}`} data-accordion-button>
-              <span>{faq.question}</span>
-              <span className="faq-item__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                  <path d="M12 5v14M5 12h14"/>
-                </svg>
-              </span>
-            </button>
-          </h3>
-          <div className="faq-item__panel" id={`${prefix}-panel-${faq.id}`} role="region" aria-labelledby={`${prefix}-button-${faq.id}`} data-accordion-panel>
-            <div className="faq-item__panel-inner entry-content">
-              <RichText html={faq.answer} className=""/>
-            </div>
-          </div>
-        </div>))}
-    </div>);
+    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.ma-lumiere.in').replace(/\/$/, '');
+    const faqSchema = {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: items.map((faq) => ({
+            '@type': 'Question',
+            name: faq.question,
+            acceptedAnswer: {
+                '@type': 'Answer',
+                text: faq.answer,
+            },
+        })),
+    };
+    return (
+      <div>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema).replace(/</g, '\\u003c') }} />
+        <div className="faq-list" data-accordion>
+          {items.map((faq) => (<div className="faq-item" key={faq.id}>
+              <h3 className="faq-item__heading">
+                <button type="button" className="faq-item__button" id={`${prefix}-button-${faq.id}`} aria-expanded="false" aria-controls={`${prefix}-panel-${faq.id}`} data-accordion-button>
+                  <span>{faq.question}</span>
+                  <span className="faq-item__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                      <path d="M12 5v14M5 12h14"/>
+                    </svg>
+                  </span>
+                </button>
+              </h3>
+              <div className="faq-item__panel" id={`${prefix}-panel-${faq.id}`} role="region" aria-labelledby={`${prefix}-button-${faq.id}`} data-accordion-panel>
+                <div className="faq-item__panel-inner entry-content">
+                  <RichText html={faq.answer} className=""/>
+                </div>
+              </div>
+            </div>))}
+        </div>
+      </div>
+    );
 }
 export function TreatmentFaqList({ items }) {
     if (!items.length)
@@ -182,24 +200,40 @@ export function TreatmentFaqList({ items }) {
     </div>);
 }
 export function TreatmentCard({ treatment }) {
-    const category = treatment.categories[0]?.name;
-    return (<article className="card" data-reveal="up">
-      <Link className="card__media" href={treatment.path} tabIndex={-1} aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={treatment.image || treatment.imageFallback} alt="" loading="lazy" decoding="async"/>
-      </Link>
-      <div className="card__body">
-        {category && <p className="card__cat">{category}</p>}
-        <h3 className="card__title"><Link href={treatment.path}>{treatment.title}</Link></h3>
-        <p className="card__excerpt">{treatment.short || 'A consultation-led treatment planned around your skin.'}</p>
-        <p className="card__action">
-          <Link className="link-arrow" href={treatment.path}>
-            Learn more
-            <Icon name="arrow-right" size={18}/>
+    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.ma-lumiere.in').replace(/\/$/, '');
+    const serviceSchema = {
+        '@context': 'https://schema.org',
+        '@type': 'Service',
+        name: treatment.title,
+        description: treatment.short || 'A consultation-led treatment planned around your skin.',
+        provider: {
+            '@type': 'MedicalClinic',
+            '@id': `${siteUrl}/#clinic`,
+            name: 'Ma Lumière',
+        },
+    };
+    return (
+      <div>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(serviceSchema).replace(/</g, '\\u003c') }} />
+        <article className="card" data-reveal="up">
+          <Link className="card__media" href={treatment.path} tabIndex={-1} aria-hidden="true">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={treatment.image || treatment.imageFallback} alt={treatment.title} loading="lazy" decoding="async"/>
           </Link>
-        </p>
+          <div className="card__body">
+            {treatment.categories[0]?.name && <p className="card__cat">{treatment.categories[0]?.name}</p>}
+            <h3 className="card__title"><Link href={treatment.path}>{treatment.title}</Link></h3>
+            <p className="card__excerpt">{treatment.short || 'A consultation-led treatment planned around your skin.'}</p>
+            <p className="card__action">
+              <Link className="link-arrow" href={treatment.path}>
+                Learn more
+                <Icon name="arrow-right" size={18}/>
+              </Link>
+            </p>
+          </div>
+        </article>
       </div>
-    </article>);
+    );
 }
 export function LocalBusinessSchema({ path = '/' }) {
     const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.ma-lumiere.in').replace(/\/$/, '');
