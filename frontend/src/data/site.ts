@@ -29,7 +29,7 @@ export const clinic: ClinicInfo = {
   "whatsapp": "9987802355",
   "hours": "Tuesday - Saturday: 12:00 PM - 9:00 PM\nSunday: 12:00 PM - 5:00 PM\nMonday: Closed",
   "directionsUrl": "https://www.google.com/maps/dir/?api=1&destination=Shop%20No.%20117%2C%201st%20Floor%2C%20Ma%20Lumi%C3%A8re%20Clinic%2C%20Vasudev%20Sky%20High%2C%20Kanakia%20Road%2C%20Beverly%20Park%2C%20Mira%20Road%20East%2C%20Maharashtra%20401105%2C%20India",
-  "gbpUrl": "",
+  "gbpUrl": "https://share.google/Kpw6vS73gfUGg1D89",
   "socials": {}
 };
 
