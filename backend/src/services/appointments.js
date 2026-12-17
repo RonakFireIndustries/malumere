@@ -1,5 +1,5 @@
-import { one, query } from '../db.js';
-import { getSetting, clinicNow } from './settings.js';
+﻿import { one, query } from '../db.js';
+import { getSetting, clinicNow, loadSettings } from './settings.js';
 import { isValidDate, isValidTime, minuteOfDay, timePlus } from '../util.js';
 import { audit } from './patients.js';
 
@@ -90,6 +90,7 @@ export async function createAppointment(input) {
     source: String(input.source ?? 'website'),
     patient_message: input.patient_message ? String(input.patient_message) : null,
     confirmation_sent: input.confirmation_sent ? 1 : 0,
+    idempotency_key: input.idempotency_key ? String(input.idempotency_key).slice(0, 64) : null,
   };
 
   const errors = {};
@@ -111,14 +112,19 @@ export async function createAppointment(input) {
     return { error: { code: 'ml_appointment_patient', message: 'A valid patient is required.' } };
   }
 
-  const settings = await loadSettings();
-  const duration = await effectiveDuration(settings, clean.treatment_id);
-  const endTime = timePlus(clean.start_time, duration);
+  // Honor a caller-supplied end_time (server already computed it) to avoid drift.
+  const suppliedEnd = isValidTime(String(input.end_time ?? '')) ? String(input.end_time) : '';
+  let endTime = suppliedEnd;
+  if (!endTime) {
+    const settings = await loadSettings();
+    const duration = await effectiveDuration(settings, clean.treatment_id);
+    endTime = timePlus(clean.start_time, duration);
+  }
   const nowValue = clinicNow().value;
 
   const insert = await query(
-    `INSERT INTO wp_ml_appointments (patient_id, doctor_user_id, treatment_id, appointment_date, start_time, end_time, status, appointment_type, notes, source, booking_reference, patient_message, confirmation_sent, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO wp_ml_appointments (patient_id, doctor_user_id, treatment_id, appointment_date, start_time, end_time, status, appointment_type, notes, source, booking_reference, patient_message, confirmation_sent, idempotency_key, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       clean.patient_id,
       clean.doctor_user_id,
@@ -133,6 +139,7 @@ export async function createAppointment(input) {
       await nextReference(),
       clean.patient_message,
       clean.confirmation_sent,
+      clean.idempotency_key,
       nowValue,
       nowValue,
     ],

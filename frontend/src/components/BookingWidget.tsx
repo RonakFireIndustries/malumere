@@ -95,11 +95,19 @@ function errorMessage(data: unknown, fallback: string): string {
   return envelope.data?.message ?? envelope.message ?? fallback;
 }
 
-function isPast(date: string, time: string, now: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(now);
-  if (!match) return false;
-  const stamp = `${date} ${time}`;
-  return stamp < `${match[1]}-${match[2]}-${match[3]} ${match[4]}:${match[5]}`;
+function clinicNowString(gmtOffsetSeconds: number): string {
+  const shifted = new Date(Date.now() + gmtOffsetSeconds * 1000);
+  const y = shifted.getUTCFullYear();
+  const mo = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(shifted.getUTCDate()).padStart(2, '0');
+  const h = String(shifted.getUTCHours()).padStart(2, '0');
+  const mi = String(shifted.getUTCMinutes()).padStart(2, '0');
+  return `${y}-${mo}-${d} ${h}:${mi}`;
+}
+
+function isPast(date: string, time: string, gmtOffsetSeconds: number): boolean {
+  const now = clinicNowString(gmtOffsetSeconds);
+  return `${date} ${time}` < now.slice(0, 16);
 }
 
 function loadRazorpay(): Promise<RazorpayCtor | null> {
@@ -174,17 +182,25 @@ export default function BookingWidget() {
   const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   const loadDates = async () => {
+    if (busy) return;
     setBusy(true);
     setNotice('');
     try {
-      const result = await api<{ data?: { dates?: DateOption[] } }>('/api/wp/appointments/availability/');
+      // Pass treatment_id so availability reflects the selected treatment's duration.
+      const params = new URLSearchParams();
+      if (treatmentId) params.set('treatment_id', String(treatmentId));
+      const qs = params.toString();
+      const result = await api<{ data?: { dates?: DateOption[] } }>(`/api/wp/appointments/availability/${qs ? `?${qs}` : ''}`);
       if (!result.ok) {
         setNotice(errorMessage(result.data, 'Something went wrong. Please try again.'));
-        setBusy(false);
         return;
       }
-      setDates(result.data.data?.dates ?? []);
+      const nextDates = result.data.data?.dates ?? [];
+      setDates(nextDates);
       setStep(1);
+      if (!nextDates.length) {
+        setNotice('No appointment slots are available in the coming days. Please contact the clinic.');
+      }
     } catch {
       setNotice('Something went wrong. Please try again.');
     } finally {
@@ -196,6 +212,7 @@ export default function BookingWidget() {
     setDate(selected);
     setTime('');
     setEnd('');
+    setSlots([]);
     setBusy(true);
     setNotice('');
     try {
@@ -203,11 +220,14 @@ export default function BookingWidget() {
       const result = await api<{ data?: { slots?: Slot[] } }>(`/api/wp/appointments/availability/?${params}`);
       if (!result.ok) {
         setNotice(errorMessage(result.data, 'Something went wrong. Please try again.'));
-        setBusy(false);
         return;
       }
-      setSlots(result.data.data?.slots ?? []);
+      const nextSlots = result.data.data?.slots ?? [];
+      setSlots(nextSlots);
       setStep(2);
+      if (!nextSlots.length) {
+        setNotice('No free slots on this day. Please pick another date.');
+      }
     } catch {
       setNotice('Something went wrong. Please try again.');
     } finally {
@@ -271,8 +291,19 @@ export default function BookingWidget() {
         setBooking(result.data.data);
         setStep(5);
       } else {
-        setNotice(errorMessage(result.data, 'Something went wrong. Please try again.'));
-        setStep(3);
+        const message = errorMessage(result.data, 'Something went wrong. Please try again.');
+        setNotice(message);
+        const code = (result.data as { data?: { code?: string } })?.data?.code;
+        if (code === 'ml_appointment_conflict') {
+          // Slot was taken while the user was filling the form; refresh availability.
+          setTime('');
+          setEnd('');
+          setStep(2);
+          if (date) void chooseDate(date);
+        } else {
+          // Keep details so the user can correct/retry without losing input.
+          setStep(3);
+        }
       }
     } catch {
       setNotice('Something went wrong. Please try again.');
@@ -416,8 +447,8 @@ export default function BookingWidget() {
         <span />
       )}
       {options.next && (
-        <button type="button" className="ml-booking__btn-primary" onClick={() => void loadDates()}>
-          Continue
+        <button type="button" className="ml-booking__btn-primary" disabled={busy} onClick={() => void loadDates()}>
+          {busy ? 'Loading…' : 'Continue'}
         </button>
       )}
     </div>
@@ -521,7 +552,8 @@ export default function BookingWidget() {
                   <button
                     type="button"
                     key={option.date}
-                    className={`ml-booking__choice${option.date === date ? ' ml-booking__choice--selected' : ''}`}
+                    disabled={busy}
+                    className={`ml-booking__choice${option.date === date ? ' ml-booking__choice--selected' : ''}${busy ? ' ml-booking__choice--disabled' : ''}`}
                     onClick={() => void chooseDate(option.date)}
                   >
                     <span className="ml-booking__choice-value">
@@ -550,13 +582,13 @@ export default function BookingWidget() {
           ) : (
             <div className="ml-booking__times">
               {slots.map((slot) => {
-                const past = isPast(date, slot.time, config.now);
+                const past = isPast(date, slot.time, config.gmtOffsetSeconds ?? 0);
                 return (
                   <button
                     type="button"
                     key={slot.time}
-                    disabled={past}
-                    className={`ml-booking__choice${slot.time === time ? ' ml-booking__choice--selected' : ''}${past ? ' ml-booking__choice--disabled' : ''}`}
+                    disabled={past || busy}
+                    className={`ml-booking__choice${slot.time === time ? ' ml-booking__choice--selected' : ''}${past || busy ? ' ml-booking__choice--disabled' : ''}`}
                     onClick={() => chooseTime(slot)}
                   >
                     <span className="ml-booking__choice-value">{slot.time}</span>

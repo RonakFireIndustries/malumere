@@ -318,12 +318,14 @@ async function handleBooking(body, ip) {
       treatment_id: treatmentId || null,
       appointment_date: slotDate,
       start_time: slotStart,
+      end_time: endTime,
       status: 'pending',
       appointment_type: String(body?.appointment_type ?? 'new_consultation'),
       notes: String(body?.notes ?? ''),
       source: 'website',
       patient_message: String(body?.patient_message ?? ''),
       confirmation_sent: 0,
+      idempotency_key: idempotencyKey || null,
     });
     if (created.error) {
       return { status: 400, body: { data: { message: created.error.message, code: created.error.code } } };

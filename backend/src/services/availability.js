@@ -1,4 +1,4 @@
-import { one, query } from '../db.js';
+﻿import { one, query } from '../db.js';
 import { ML } from '../env.js';
 import { getSetting, getDayHours, clinicNow, DAY_NAMES } from '../settings.js';
 import { isValidDate, isValidTime, minuteOfDay, toHM } from '../util.js';
@@ -29,6 +29,19 @@ export async function isAllDayBlocked(date) {
   return Number(rows[0]?.c ?? 0) > 0;
 }
 
+async function blockedDateSet(fromDate, toDate) {
+  const rows = await query(
+    'SELECT blocked_date FROM wp_ml_clinic_blocked_dates WHERE all_day = 1 AND blocked_date >= ? AND blocked_date <= ?',
+    [fromDate, toDate],
+  );
+  const out = new Set();
+  for (const row of rows) {
+    const value = String(row.blocked_date ?? '').slice(0, 10);
+    if (value) out.add(value);
+  }
+  return out;
+}
+
 export async function effectiveDuration(settings, treatmentId) {
   const fallback = Math.max(5, Math.min(240, Number(getSetting(settings, 'appointments.appointment_duration', 30)) || 30));
   if (!treatmentId) return fallback;
@@ -38,34 +51,44 @@ export async function effectiveDuration(settings, treatmentId) {
 }
 
 export async function busyMinutes(date, doctor, treatmentBuffer) {
+  const rows = await busyRowsForRange(date, date, doctor);
+  return rowsToBusyRanges(rows.filter((row) => String(row.appointment_date ?? '').slice(0, 10) === date), treatmentBuffer);
+}
+
+async function busyRowsForRange(fromDate, toDate, doctor) {
   const blocks = appointments.BLOCKING_STATUSES;
   const placeholders = blocks.map(() => '?').join(',');
-  let sql = `SELECT start_time, end_time FROM wp_ml_appointments WHERE appointment_date = ? AND status IN (${placeholders})`;
-  const params = [date, ...blocks];
+  let sql = `SELECT appointment_date, start_time, end_time FROM wp_ml_appointments WHERE appointment_date >= ? AND appointment_date <= ? AND status IN (${placeholders})`;
+  const params = [fromDate, toDate, ...blocks];
   if (doctor) {
     sql += ' AND doctor_user_id = ?';
     params.push(doctor);
   }
-  const rows = await query(sql, params);
+  return query(sql, params);
+}
+
+function rowsToBusyRanges(rows, treatmentBuffer) {
   const ranges = [];
   for (const row of rows) {
     const start = minuteOfDay(row.start_time);
-    const end = row.end_time ? minuteOfDay(row.end_time) : start;
-    ranges.push({ start: start - treatmentBuffer, end });
+    const rawEnd = row.end_time ? minuteOfDay(row.end_time) : start;
+    const end = rawEnd > start ? rawEnd : start;
+    // Block buffer on both sides so appointments don't butt up against each other.
+    ranges.push({ start: Math.max(0, start - treatmentBuffer), end: end + treatmentBuffer });
   }
   return ranges;
 }
 
 function mergeRanges(ranges) {
   if (!ranges || !ranges.length) return [];
-  const sorted = [...ranges].sort((a, b) => a.start - b.start);
+  const sorted = [...ranges].sort((a, b) => a.start - b.start || a.end - b.end);
   const merged = [];
   for (const range of sorted) {
     const last = merged[merged.length - 1];
     if (last && range.start <= last.end) {
       last.end = Math.max(last.end, range.end);
     } else {
-      merged.push({ ...range });
+      merged.push({ start: range.start, end: range.end });
     }
   }
   return merged;
@@ -74,26 +97,18 @@ function mergeRanges(ranges) {
 function overlaps(start, end, busy) {
   for (const range of busy) {
     if (range.end <= start) continue;
-    if (range.start > start) return true;
-    if (end > range.end) return true;
+    if (range.start >= end) break; // merged+sorted: no later range can overlap
+    return true;
   }
   return false;
 }
 
-export async function slotsFor(settings, date, treatmentId, doctorId) {
-  if (!isValidDate(date)) return [];
-  if (await isAllDayBlocked(date)) return [];
-  const dayHours = await hoursFor(settings, date);
-  if (!dayHours) return [];
-
+function computeSlots(settings, date, dayHours, effectiveDurationValue, treatmentBuffer, busyRows, nowValue) {
   const open = minuteOfDay(dayHours.open);
   const close = minuteOfDay(dayHours.close);
   const appointmentDuration = Number(getSetting(settings, 'appointments.appointment_duration', 30)) || 30;
-  const effectiveDurationValue = await effectiveDuration(settings, treatmentId);
-  const treatmentBuffer = await buffer(settings);
-  const doctor = await appointments.resolveDoctor(settings, doctorId);
 
-  const busy = await busyMinutes(date, doctor, treatmentBuffer);
+  const busy = rowsToBusyRanges(busyRows, treatmentBuffer);
   busy.push({ start: -1, end: open });
 
   const breakStart = String(getSetting(settings, 'appointments.break_start', '') ?? '');
@@ -102,13 +117,13 @@ export async function slotsFor(settings, date, treatmentId, doctorId) {
     busy.push({ start: minuteOfDay(breakStart), end: minuteOfDay(breakEnd) });
   }
 
-  const todayNow = clinicNow(ML.gmtOffsetSeconds);
-  if (date === todayNow.date) {
-    busy.push({ start: -1, end: minuteOfDay(todayNow.time) });
+  if (date === nowValue.date) {
+    busy.push({ start: -1, end: minuteOfDay(nowValue.time) });
   }
 
   const free = mergeRanges(busy);
-  const step = Math.max(5, appointmentDuration);
+  // Use a 15-minute step (or smaller if duration is smaller) so patients see more options.
+  const step = Math.max(5, Math.min(15, appointmentDuration, effectiveDurationValue));
 
   const slots = [];
   for (let start = open; start + effectiveDurationValue <= close; start += step) {
@@ -119,18 +134,55 @@ export async function slotsFor(settings, date, treatmentId, doctorId) {
   return slots;
 }
 
+export async function slotsFor(settings, date, treatmentId, doctorId) {
+  if (!isValidDate(date)) return [];
+  if (await isAllDayBlocked(date)) return [];
+  const dayHours = await hoursFor(settings, date);
+  if (!dayHours) return [];
+
+  const effectiveDurationValue = await effectiveDuration(settings, treatmentId);
+  const treatmentBuffer = await buffer(settings);
+  const doctor = await appointments.resolveDoctor(settings, doctorId);
+  const rows = await busyRowsForRange(date, date, doctor);
+  const nowValue = clinicNow(ML.gmtOffsetSeconds);
+
+  return computeSlots(settings, date, dayHours, effectiveDurationValue, treatmentBuffer, rows, nowValue);
+}
+
 export async function openDays(settings, treatmentId = 0, doctorId = 0) {
-  const days = [];
   const today = clinicNow(ML.gmtOffsetSeconds).date;
   const horizon = await maxAdvanceDays(settings);
+  const endDateObj = new Date(`${today}T00:00:00Z`);
+  endDateObj.setUTCDate(endDateObj.getUTCDate() + Math.max(0, horizon - 1));
+  const endDate = endDateObj.toISOString().slice(0, 10);
+
+  const doctor = await appointments.resolveDoctor(settings, doctorId);
+  const [blocked, busyRows, effectiveDurationValue, treatmentBuffer] = await Promise.all([
+    blockedDateSet(today, endDate),
+    busyRowsForRange(today, endDate, doctor),
+    effectiveDuration(settings, treatmentId),
+    buffer(settings),
+  ]);
+
+  const nowValue = clinicNow(ML.gmtOffsetSeconds);
+  const busyByDate = new Map();
+  for (const row of busyRows) {
+    const key = String(row.appointment_date ?? '').slice(0, 10);
+    if (!key) continue;
+    const list = busyByDate.get(key);
+    if (list) list.push(row);
+    else busyByDate.set(key, [row]);
+  }
+
+  const days = [];
   for (let offset = 0; offset < horizon; offset += 1) {
     const date = new Date(`${today}T00:00:00Z`);
     date.setUTCDate(date.getUTCDate() + offset);
     const dateStr = date.toISOString().slice(0, 10);
-    if (await isAllDayBlocked(dateStr)) continue;
+    if (blocked.has(dateStr)) continue;
     const dayHours = await hoursFor(settings, dateStr);
     if (!dayHours) continue;
-    const slots = await slotsFor(settings, dateStr, treatmentId, doctorId);
+    const slots = computeSlots(settings, dateStr, dayHours, effectiveDurationValue, treatmentBuffer, busyByDate.get(dateStr) ?? [], nowValue);
     if (slots.length) {
       days.push({ date: dateStr, open: dayHours.open, close: dayHours.close });
     }
