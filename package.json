@@ -1,0 +1,7 @@
+{
+  "name": "malumere",
+  "version": "1.0.0",
+  "description": "Ma Lumière Clinic Backend",
+  "private": true,
+  "type": "module"
+}

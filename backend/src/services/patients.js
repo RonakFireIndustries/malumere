@@ -74,7 +74,7 @@ export async function createPatient(input) {
 }
 
 export async function nextUid() {
-  const rows = await query('SELECT MAX(CAST(SUBSTRING(patient_uid, 8) AS UNSIGNED)) AS maxValue FROM wp_ml_patients');
+  const rows = await query('SELECT MAX(CAST(SUBSTRING(patient_uid, 8) AS UNSIGNED)) AS `maxValue` FROM wp_ml_patients');
   const max = Number(rows[0]?.maxValue ?? 0);
   return `ML-PT-${String(max + 1).padStart(6, '0')}`;
 }

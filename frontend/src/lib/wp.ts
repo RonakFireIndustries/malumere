@@ -1,16 +1,23 @@
-const WP_ORIGIN = (process.env.WP_ORIGIN ?? 'http://localhost/malumere').replace(/\/$/, '');
+const WP_ORIGIN = (
+  process.env.WP_ORIGIN
+  ?? process.env.NEXT_PUBLIC_WP_ORIGIN
+  ?? 'https://malumere.onrender.com'
+).replace(/\/+$/, '');
 
 export const wpRestBase = `${WP_ORIGIN}/wp-json/ml-clinic/v1/`;
 export const wpBridgeBase = `${WP_ORIGIN}/wp-json/ml-frontend/v1/`;
 export const wpContactUrl = `${WP_ORIGIN}/wp-json/ml/v1/contact`;
+export const wpAdminBase = `${WP_ORIGIN}/wp-json/ml-admin/v1/`;
 export const wpHomeUrl = `${WP_ORIGIN}/`;
 
 const forwardedHeaders = [
   'accept',
   'content-type',
   'cookie',
+  'authorization',
   'x-wp-nonce',
   'x-ml-portal',
+  'x-admin-token',
   'x-requested-with',
 ];
 

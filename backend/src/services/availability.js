@@ -73,8 +73,8 @@ function rowsToBusyRanges(rows, treatmentBuffer) {
     const start = minuteOfDay(row.start_time);
     const rawEnd = row.end_time ? minuteOfDay(row.end_time) : start;
     const end = rawEnd > start ? rawEnd : start;
-    // Block buffer on both sides so appointments don't butt up against each other.
-    ranges.push({ start: Math.max(0, start - treatmentBuffer), end: end + treatmentBuffer });
+    // Block the appointment plus a buffer after it so the next booking doesn't butt up against it.
+    ranges.push({ start, end: end + treatmentBuffer });
   }
   return ranges;
 }
