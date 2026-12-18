@@ -64,16 +64,17 @@ export function getSetting(settings, dottedPath, defaultValue) {
 export function hours(settings) {
   const appointments = settings.appointments ?? {};
   if (appointments.days) return appointments.days;
-  const open = String(appointments.opening_time ?? '09:00');
-  const close = String(appointments.closing_time ?? '17:00');
-  const days = Array.isArray(appointments.working_days) ? appointments.working_days : ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  const open = String(appointments.opening_time ?? DEFAULTS.appointments.opening_time);
+  const close = String(appointments.closing_time ?? DEFAULTS.appointments.closing_time);
+  const days = Array.isArray(appointments.working_days) ? appointments.working_days : DEFAULTS.appointments.working_days;
   const hoursByDay = {};
   for (const dow of DAY_NAMES) {
     const enabled = days.includes(dow);
+    const defaultDay = DEFAULTS.appointments.days[dow];
     hoursByDay[dow] = {
       enabled,
-      open: enabled ? open : '09:00',
-      close: enabled ? close : '14:00',
+      open: enabled ? open : (defaultDay?.open ?? open),
+      close: enabled ? close : (defaultDay?.close ?? close),
     };
   }
   return hoursByDay;

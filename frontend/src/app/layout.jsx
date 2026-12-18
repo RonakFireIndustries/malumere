@@ -5,6 +5,7 @@ import '@/styles/admin.css';
 import SiteEffects from '@/components/SiteEffects';
 import SiteFooter from '@/components/SiteFooter';
 import SiteHeader from '@/components/SiteHeader';
+import WhatsAppButton from '@/components/WhatsAppButton';
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.ma-lumiere.in';
 const defaultTitle = 'Ma Lumi\u00e8re | Skin & Aesthetic Clinic in Mira Road East';
 const defaultDescription = 'Ma Lumi\u00e8re is a medical skin and aesthetic care clinic in Mira Road East, offering consultations for acne, pigmentation, hair loss and injectables.';
@@ -66,6 +67,7 @@ export default function RootLayout({ children }) {
           {children}
         </main>
         <SiteFooter />
+        <WhatsAppButton />
         <SiteEffects />
       </body>
     </html>);
