@@ -195,19 +195,21 @@ export default function BookingWidget() {
                 headers: {
                     'content-type': 'application/json',
                     accept: 'application/json',
-                    'x-wp-nonce': config.restNonce,
                 },
                 body: JSON.stringify({
-                    patient_id: 1, // TODO: In real use, select patient first from database
-                    treatment_id: treatmentId,
+                    _nonce: config.bookingNonce,
+                    ml_website: '',
+                    idempotency_key: idempotency,
+                    first_name: patient.first_name.trim(),
+                    last_name: patient.last_name.trim(),
+                    patient_email: patient.patient_email.trim(),
+                    phone: patient.phone.trim(),
+                    treatment_id: treatmentId || 0,
                     appointment_date: date,
-                    start_time: time,
-                    status: 'pending',
+                    time,
                     appointment_type: consultationType,
-                    source: 'website',
                     notes: patient.patient_message,
                     patient_message: patient.patient_message,
-                    confirmation_sent: 0,
                 }),
             });
             if (result.ok && result.status === 201 && result.data.data) {
